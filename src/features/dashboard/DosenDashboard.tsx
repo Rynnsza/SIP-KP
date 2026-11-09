@@ -20,7 +20,7 @@ import {
 
 export const DosenDashboard: React.FC = () => {
   const navigate = useNavigate();
-  const { profile } = useAuth();
+  const { profile, user } = useAuth();
 
   const [loading, setLoading] = useState(true);
   const [stats, setStats] = useState({ menunggu: 0, disetujui: 0, ditolak: 0 });
@@ -28,7 +28,11 @@ export const DosenDashboard: React.FC = () => {
   const [recentPengalihan, setRecentPengalihan] = useState<PengalihanJadwal[]>([]);
 
   useEffect(() => {
-    if (!profile?.id) return;
+    const userId = profile?.id || user?.id;
+    if (!userId) {
+      setLoading(false);
+      return;
+    }
 
     const loadDashboardData = async () => {
       try {
@@ -38,7 +42,7 @@ export const DosenDashboard: React.FC = () => {
         const { data: kelasData } = await supabase
           .from('kelas')
           .select('*, mata_kuliah(*)')
-          .eq('dosen_id', profile.id);
+          .eq('dosen_id', userId);
 
         setKelasList((kelasData as Kelas[]) || []);
 
@@ -46,7 +50,7 @@ export const DosenDashboard: React.FC = () => {
         const { data: pengalihanData } = await supabase
           .from('pengalihan_jadwal')
           .select('*, kelas(*, mata_kuliah(*)), ruangan(*)')
-          .eq('dibuat_oleh', profile.id)
+          .eq('dibuat_oleh', userId)
           .order('created_at', { ascending: false })
           .limit(5);
 
@@ -69,7 +73,7 @@ export const DosenDashboard: React.FC = () => {
     };
 
     loadDashboardData();
-  }, [profile?.id]);
+  }, [profile?.id, user?.id]);
 
   if (loading) {
     return (
