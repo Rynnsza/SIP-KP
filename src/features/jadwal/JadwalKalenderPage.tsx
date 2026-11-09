@@ -38,7 +38,24 @@ export const JadwalKalenderPage: React.FC = () => {
       });
 
       if (!error && data) {
-        setJadwalItems(data as JadwalSayaItem[]);
+        // Normalisasi data dari RPC jadwal_saya
+        const items = ((data as any[]) || []).map((s, idx) => ({
+          id: s.id || s.pengalihan_id || s.jadwal_id || `${s.tanggal}-${s.kelas_id}-${idx}`,
+          jenis: s.jenis || (s.tipe === 'pengganti' ? 'pengganti' : 'reguler'),
+          tanggal: s.tanggal,
+          hari: new Date(s.tanggal).getDay() || 7,
+          jam_mulai: s.jam_mulai,
+          jam_selesai: s.jam_selesai,
+          mata_kuliah: s.mata_kuliah || (s.nama_kelas ? `${s.nama_mk} (${s.nama_kelas})` : s.nama_mk),
+          kode_mk: s.kode_mk || '',
+          nama_kelas: s.nama_kelas || '',
+          ruangan: s.ruangan || s.kode_ruangan || '-',
+          moda: s.moda || 'luring',
+          status: s.status,
+          menggantikan_tanggal: s.tanggal_asli,
+        })) as JadwalSayaItem[];
+
+        setJadwalItems(items);
       }
     } catch (err) {
       console.error('Error fetching calendar schedule:', err);
@@ -166,11 +183,11 @@ export const JadwalKalenderPage: React.FC = () => {
                         Kosong
                       </span>
                     ) : (
-                      sesiHariIni.map((sesi) => {
+                      sesiHariIni.map((sesi, idx) => {
                         const isPengganti = sesi.jenis === 'pengganti';
                         return (
                           <div
-                            key={sesi.id}
+                            key={sesi.id || `${dateStr}-${idx}`}
                             className={`p-3 rounded-xl border text-xs space-y-1.5 transition-all shadow-sm ${
                               isPengganti
                                 ? 'bg-blue-600 text-white border-blue-700 shadow-blue-900/10'

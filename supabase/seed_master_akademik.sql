@@ -125,3 +125,4 @@ select
   (select count(*) from public.kelas) as total_kelas,
   (select count(*) from public.peserta_kelas) as total_peserta_kelas,
   (select count(*) from public.jadwal_reguler) as total_jadwal_reguler;
+

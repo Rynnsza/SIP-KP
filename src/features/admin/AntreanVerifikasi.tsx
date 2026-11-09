@@ -113,7 +113,7 @@ export const AntreanVerifikasi: React.FC = () => {
         if (error || !data?.ok) {
           toast({
             title: 'Keputusan Gagal Disimpan',
-            description: error?.message || 'Terjadi bentrok baru saat verifikasi ulang.',
+            description: error?.message || data?.pesan || 'Terjadi bentrok baru saat verifikasi ulang.',
             variant: 'error',
           });
           return;
