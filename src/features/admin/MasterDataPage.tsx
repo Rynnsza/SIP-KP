@@ -1,6 +1,6 @@
-import { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { supabase } from '../../lib/supabase';
-import type { MataKuliah, Ruangan, Kelas, JadwalReguler } from '../../types/database';
+import type { MataKuliah, Ruangan, Kelas, JadwalReguler, Profile } from '../../types/database';
 import { DataTable, type Column } from '../../components/ui/DataTable';
 import { CsvImportDialog } from '../../components/ui/CsvImportDialog';
 import { useToast } from '../../components/ui/Toast';
@@ -12,6 +12,10 @@ import {
   GraduationCap,
   Calendar,
   Upload,
+  Plus,
+  Trash2,
+  X,
+  Loader2,
 } from 'lucide-react';
 
 export const MasterDataPage: React.FC = () => {
@@ -24,9 +28,37 @@ export const MasterDataPage: React.FC = () => {
   const [ruanganList, setRuanganList] = useState<Ruangan[]>([]);
   const [kelasList, setKelasList] = useState<Kelas[]>([]);
   const [jadwalList, setJadwalList] = useState<JadwalReguler[]>([]);
+  const [dosenList, setDosenList] = useState<Profile[]>([]);
 
   // CSV Dialog State
   const [csvOpen, setCsvOpen] = useState(false);
+
+  // Manual Add Modal State
+  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+
+  // Form states
+  const [mkForm, setMkForm] = useState({ kode_mk: '', nama_mk: '', sks: 3 });
+  const [ruanganForm, setRuanganForm] = useState({
+    kode_ruangan: '',
+    kapasitas: 30,
+    jenis: 'teori' as 'teori' | 'lab',
+    fasilitas: '',
+  });
+  const [kelasForm, setKelasForm] = useState({
+    mata_kuliah_id: '',
+    dosen_id: '',
+    nama_kelas: 'IF-3A',
+    tahun_ajaran: '2026/2027',
+    semester: 'Ganjil',
+  });
+  const [jadwalForm, setJadwalForm] = useState({
+    kelas_id: '',
+    ruangan_id: '',
+    hari: 1,
+    jam_mulai: '07:00',
+    jam_selesai: '09:30',
+  });
 
   const loadData = async () => {
     try {
@@ -38,17 +70,23 @@ export const MasterDataPage: React.FC = () => {
         const { data } = await supabase.from('ruangan').select('*').order('kode_ruangan');
         setRuanganList(data || []);
       } else if (activeTab === 'kelas') {
-        const { data } = await supabase
-          .from('kelas')
-          .select('*, mata_kuliah(*), dosen:profiles(*)')
-          .order('nama_kelas');
-        setKelasList((data as Kelas[]) || []);
+        const [kelasRes, mkRes, dosenRes] = await Promise.all([
+          supabase.from('kelas').select('*, mata_kuliah(*), dosen:profiles(*)').order('nama_kelas'),
+          supabase.from('mata_kuliah').select('*').order('nama_mk'),
+          supabase.from('profiles').select('*').eq('role', 'dosen').order('nama'),
+        ]);
+        setKelasList((kelasRes.data as Kelas[]) || []);
+        setMkList(mkRes.data || []);
+        setDosenList(dosenRes.data || []);
       } else if (activeTab === 'jadwal') {
-        const { data } = await supabase
-          .from('jadwal_reguler')
-          .select('*, kelas(*, mata_kuliah(*)), ruangan(*)')
-          .order('hari');
-        setJadwalList((data as JadwalReguler[]) || []);
+        const [jadwalRes, kelasRes, ruanganRes] = await Promise.all([
+          supabase.from('jadwal_reguler').select('*, kelas(*, mata_kuliah(*)), ruangan(*)').order('hari'),
+          supabase.from('kelas').select('*, mata_kuliah(*)').order('nama_kelas'),
+          supabase.from('ruangan').select('*').order('kode_ruangan'),
+        ]);
+        setJadwalList((jadwalRes.data as JadwalReguler[]) || []);
+        setKelasList((kelasRes.data as Kelas[]) || []);
+        setRuanganList(ruanganRes.data || []);
       }
     } catch (err) {
       console.error('Error fetching master data:', err);
@@ -60,6 +98,93 @@ export const MasterDataPage: React.FC = () => {
   useEffect(() => {
     loadData();
   }, [activeTab]);
+
+  // Handle Manual Add
+  const handleManualAdd = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      setSubmitting(true);
+
+      if (activeTab === 'mk') {
+        if (!mkForm.kode_mk || !mkForm.nama_mk) {
+          toast({ title: 'Gagal', description: 'Kode dan Nama MK wajib diisi', variant: 'error' });
+          return;
+        }
+        const { error } = await supabase.from('mata_kuliah').insert([mkForm]);
+        if (error) throw error;
+        setMkForm({ kode_mk: '', nama_mk: '', sks: 3 });
+      } else if (activeTab === 'ruangan') {
+        if (!ruanganForm.kode_ruangan) {
+          toast({ title: 'Gagal', description: 'Kode / Nama ruangan wajib diisi', variant: 'error' });
+          return;
+        }
+        const { error } = await supabase.from('ruangan').insert([ruanganForm]);
+        if (error) throw error;
+        setRuanganForm({ kode_ruangan: '', kapasitas: 30, jenis: 'teori', fasilitas: '' });
+      } else if (activeTab === 'kelas') {
+        if (!kelasForm.mata_kuliah_id || !kelasForm.dosen_id || !kelasForm.nama_kelas) {
+          toast({ title: 'Gagal', description: 'Pilih MK, Dosen, dan Nama Kelas', variant: 'error' });
+          return;
+        }
+        const { error } = await supabase.from('kelas').insert([kelasForm]);
+        if (error) throw error;
+        setKelasForm({
+          mata_kuliah_id: '',
+          dosen_id: '',
+          nama_kelas: 'IF-3A',
+          tahun_ajaran: '2026/2027',
+          semester: 'Ganjil',
+        });
+      } else if (activeTab === 'jadwal') {
+        if (!jadwalForm.kelas_id || !jadwalForm.ruangan_id) {
+          toast({ title: 'Gagal', description: 'Pilih Kelas dan Ruangan', variant: 'error' });
+          return;
+        }
+        const { error } = await supabase.from('jadwal_reguler').insert([jadwalForm]);
+        if (error) throw error;
+        setJadwalForm({
+          kelas_id: '',
+          ruangan_id: '',
+          hari: 1,
+          jam_mulai: '07:00',
+          jam_selesai: '09:30',
+        });
+      }
+
+      toast({
+        title: 'Berhasil Ditambahkan',
+        description: 'Data baru berhasil tersimpan ke sistem.',
+        variant: 'success',
+      });
+      setIsAddModalOpen(false);
+      loadData();
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Gagal menyimpan data';
+      toast({ title: 'Gagal Menyimpan', description: msg, variant: 'error' });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  // Handle Delete
+  const handleDelete = async (table: string, id: string, name: string) => {
+    if (!window.confirm(`Yakin ingin menghapus data "${name}"?`)) return;
+
+    try {
+      const { error } = await supabase.from(table).delete().eq('id', id);
+      if (error) throw error;
+
+      toast({
+        title: 'Data Dihapus',
+        description: `"${name}" berhasil dihapus dari sistem.`,
+        variant: 'success',
+      });
+      loadData();
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Gagal menghapus data';
+      toast({ title: 'Gagal Hapus', description: msg, variant: 'error' });
+    }
+  };
 
   // Handle CSV Import
   const handleCsvImport = async (rows: Record<string, string>[]) => {
@@ -91,11 +216,7 @@ export const MasterDataPage: React.FC = () => {
       loadData();
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Gagal mengimpor file CSV';
-      toast({
-        title: 'Impor Gagal',
-        description: msg,
-        variant: 'error',
-      });
+      toast({ title: 'Impor Gagal', description: msg, variant: 'error' });
     }
   };
 
@@ -104,6 +225,20 @@ export const MasterDataPage: React.FC = () => {
     { key: 'kode_mk', header: 'Kode MK', sortable: true, className: 'font-mono font-bold' },
     { key: 'nama_mk', header: 'Nama Mata Kuliah', sortable: true },
     { key: 'sks', header: 'SKS', sortable: true, render: (i) => `${i.sks} SKS` },
+    {
+      key: 'aksi',
+      header: 'Aksi',
+      className: 'text-right',
+      render: (i) => (
+        <button
+          onClick={() => handleDelete('mata_kuliah', i.id, i.nama_mk)}
+          className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer"
+          title="Hapus Mata Kuliah"
+        >
+          <Trash2 className="w-4 h-4" />
+        </button>
+      ),
+    },
   ];
 
   // Columns for Ruangan
@@ -124,14 +259,42 @@ export const MasterDataPage: React.FC = () => {
       ),
     },
     { key: 'fasilitas', header: 'Fasilitas', render: (i) => i.fasilitas || '-' },
+    {
+      key: 'aksi',
+      header: 'Aksi',
+      className: 'text-right',
+      render: (i) => (
+        <button
+          onClick={() => handleDelete('ruangan', i.id, i.kode_ruangan)}
+          className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer"
+          title="Hapus Ruangan"
+        >
+          <Trash2 className="w-4 h-4" />
+        </button>
+      ),
+    },
   ];
 
   // Columns for Kelas
   const kelasColumns: Column<Kelas>[] = [
-    { key: 'nama_kelas', header: 'Kelas', sortable: true, className: 'font-bold' },
+    { key: 'nama_kelas', header: 'Kelas', sortable: true, className: 'font-bold font-mono text-blue-700' },
     { key: 'mata_kuliah', header: 'Mata Kuliah', render: (i) => i.mata_kuliah?.nama_mk },
     { key: 'dosen', header: 'Dosen Pengampu', render: (i) => i.dosen?.nama },
     { key: 'periode', header: 'Tahun / Semester', render: (i) => `${i.semester} ${i.tahun_ajaran}` },
+    {
+      key: 'aksi',
+      header: 'Aksi',
+      className: 'text-right',
+      render: (i) => (
+        <button
+          onClick={() => handleDelete('kelas', i.id, `Kelas ${i.nama_kelas} (${i.mata_kuliah?.nama_mk})`)}
+          className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer"
+          title="Hapus Kelas"
+        >
+          <Trash2 className="w-4 h-4" />
+        </button>
+      ),
+    },
   ];
 
   // Columns for Jadwal Reguler
@@ -153,11 +316,11 @@ export const MasterDataPage: React.FC = () => {
     },
     {
       key: 'kelas',
-      header: 'Mata Kuliah & Kelas',
+      header: 'Kelas & Mata Kuliah',
       render: (i) => (
         <div>
-          <span className="font-bold text-slate-800 block">{i.kelas?.mata_kuliah?.nama_mk}</span>
-          <span className="text-[11px] text-slate-500">Kelas {i.kelas?.nama_kelas}</span>
+          <div className="font-semibold text-slate-900">{i.kelas?.mata_kuliah?.nama_mk}</div>
+          <span className="text-[11px] text-slate-500 font-mono">Kelas {i.kelas?.nama_kelas}</span>
         </div>
       ),
     },
@@ -166,7 +329,34 @@ export const MasterDataPage: React.FC = () => {
       header: 'Ruangan Tetap',
       render: (i) => i.ruangan?.kode_ruangan || '-',
     },
+    {
+      key: 'aksi',
+      header: 'Aksi',
+      className: 'text-right',
+      render: (i) => (
+        <button
+          onClick={() => handleDelete('jadwal_reguler', i.id, `Jadwal ${i.kelas?.mata_kuliah?.nama_mk} (${NAMA_HARI[i.hari]})`)}
+          className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer"
+          title="Hapus Jadwal"
+        >
+          <Trash2 className="w-4 h-4" />
+        </button>
+      ),
+    },
   ];
+
+  const getAddButtonTitle = () => {
+    switch (activeTab) {
+      case 'mk':
+        return 'Tambah Mata Kuliah';
+      case 'ruangan':
+        return 'Tambah Ruangan';
+      case 'kelas':
+        return 'Tambah Kelas Perkuliahan';
+      case 'jadwal':
+        return 'Tambah Jadwal Reguler';
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -178,11 +368,21 @@ export const MasterDataPage: React.FC = () => {
             <span>Manajemen Data Master Akademik</span>
           </h1>
           <p className="text-xs text-slate-500">
-            Kelola master mata kuliah, ruangan kelas/lab, kelas perkuliahan, dan jadwal reguler mingguan.
+            Kelola master mata kuliah kurikulum, ruangan kelas/lab, pembagian kelas, dan penugasan dosen pengampu.
           </p>
         </div>
 
         <div className="flex items-center gap-2">
+          {/* Tombol Tambah Manual */}
+          <button
+            onClick={() => setIsAddModalOpen(true)}
+            className="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs rounded-xl shadow-sm transition-colors flex items-center gap-1.5 cursor-pointer"
+          >
+            <Plus className="w-4 h-4" />
+            <span>{getAddButtonTitle()}</span>
+          </button>
+
+          {/* Tombol Impor CSV */}
           {(activeTab === 'mk' || activeTab === 'ruangan') && (
             <button
               onClick={() => setCsvOpen(true)}
@@ -230,7 +430,7 @@ export const MasterDataPage: React.FC = () => {
           }`}
         >
           <GraduationCap className="w-4 h-4" />
-          <span>Kelas Perkuliahan</span>
+          <span>Kelas Perkuliahan & Dosen</span>
         </button>
 
         <button
@@ -284,6 +484,270 @@ export const MasterDataPage: React.FC = () => {
           />
         )}
       </div>
+
+      {/* Modal Tambah Data Manual */}
+      {isAddModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm" onClick={() => setIsAddModalOpen(false)} />
+          <div className="relative w-full max-w-lg bg-white rounded-2xl shadow-2xl z-10 overflow-hidden border border-slate-200">
+            <div className="p-5 border-b border-slate-150 flex items-center justify-between bg-slate-50">
+              <h2 className="text-sm sm:text-base font-bold text-slate-900 font-display">
+                {getAddButtonTitle()}
+              </h2>
+              <button onClick={() => setIsAddModalOpen(false)} className="text-slate-400 hover:text-slate-600">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleManualAdd} className="p-6 space-y-4">
+              {/* Form MK */}
+              {activeTab === 'mk' && (
+                <>
+                  <div className="space-y-1.5">
+                    <label className="block text-xs font-semibold text-slate-700 uppercase">Kode Mata Kuliah *</label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="Contoh: TIF-201"
+                      value={mkForm.kode_mk}
+                      onChange={(e) => setMkForm({ ...mkForm, kode_mk: e.target.value.toUpperCase() })}
+                      className="w-full p-2.5 border border-slate-300 rounded-xl text-xs sm:text-sm font-mono uppercase"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="block text-xs font-semibold text-slate-700 uppercase">Nama Mata Kuliah *</label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="Contoh: Pemrograman Web Lanjut"
+                      value={mkForm.nama_mk}
+                      onChange={(e) => setMkForm({ ...mkForm, nama_mk: e.target.value })}
+                      className="w-full p-2.5 border border-slate-300 rounded-xl text-xs sm:text-sm"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="block text-xs font-semibold text-slate-700 uppercase">Bobot SKS *</label>
+                    <select
+                      value={mkForm.sks}
+                      onChange={(e) => setMkForm({ ...mkForm, sks: parseInt(e.target.value, 10) })}
+                      className="w-full p-2.5 border border-slate-300 rounded-xl text-xs sm:text-sm bg-white"
+                    >
+                      {[1, 2, 3, 4, 6].map((n) => (
+                        <option key={n} value={n}>{n} SKS</option>
+                      ))}
+                    </select>
+                  </div>
+                </>
+              )}
+
+              {/* Form Ruangan */}
+              {activeTab === 'ruangan' && (
+                <>
+                  <div className="space-y-1.5">
+                    <label className="block text-xs font-semibold text-slate-700 uppercase">Kode / Nama Ruangan *</label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="Contoh: Lab Komputer 2"
+                      value={ruanganForm.kode_ruangan}
+                      onChange={(e) => setRuanganForm({ ...ruanganForm, kode_ruangan: e.target.value })}
+                      className="w-full p-2.5 border border-slate-300 rounded-xl text-xs sm:text-sm"
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1.5">
+                      <label className="block text-xs font-semibold text-slate-700 uppercase">Kapasitas (Kursi) *</label>
+                      <input
+                        type="number"
+                        min="1"
+                        required
+                        value={ruanganForm.kapasitas}
+                        onChange={(e) => setRuanganForm({ ...ruanganForm, kapasitas: parseInt(e.target.value, 10) || 30 })}
+                        className="w-full p-2.5 border border-slate-300 rounded-xl text-xs sm:text-sm"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <label className="block text-xs font-semibold text-slate-700 uppercase">Jenis Ruangan *</label>
+                      <select
+                        value={ruanganForm.jenis}
+                        onChange={(e) => setRuanganForm({ ...ruanganForm, jenis: e.target.value as 'teori' | 'lab' })}
+                        className="w-full p-2.5 border border-slate-300 rounded-xl text-xs sm:text-sm bg-white"
+                      >
+                        <option value="teori">Teori</option>
+                        <option value="lab">Laboratorium</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="block text-xs font-semibold text-slate-700 uppercase">Fasilitas Ruangan</label>
+                    <input
+                      type="text"
+                      placeholder="Contoh: 35 PC, AC, Proyektor"
+                      value={ruanganForm.fasilitas}
+                      onChange={(e) => setRuanganForm({ ...ruanganForm, fasilitas: e.target.value })}
+                      className="w-full p-2.5 border border-slate-300 rounded-xl text-xs sm:text-sm"
+                    />
+                  </div>
+                </>
+              )}
+
+              {/* Form Kelas */}
+              {activeTab === 'kelas' && (
+                <>
+                  <div className="space-y-1.5">
+                    <label className="block text-xs font-semibold text-slate-700 uppercase">Mata Kuliah *</label>
+                    <select
+                      required
+                      value={kelasForm.mata_kuliah_id}
+                      onChange={(e) => setKelasForm({ ...kelasForm, mata_kuliah_id: e.target.value })}
+                      className="w-full p-2.5 border border-slate-300 rounded-xl text-xs sm:text-sm bg-white"
+                    >
+                      <option value="">-- Pilih Mata Kuliah --</option>
+                      {mkList.map((m) => (
+                        <option key={m.id} value={m.id}>{m.kode_mk} - {m.nama_mk} ({m.sks} SKS)</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="block text-xs font-semibold text-slate-700 uppercase">Dosen Pengampu *</label>
+                    <select
+                      required
+                      value={kelasForm.dosen_id}
+                      onChange={(e) => setKelasForm({ ...kelasForm, dosen_id: e.target.value })}
+                      className="w-full p-2.5 border border-slate-300 rounded-xl text-xs sm:text-sm bg-white"
+                    >
+                      <option value="">-- Pilih Dosen Pengampu --</option>
+                      {dosenList.map((d) => (
+                        <option key={d.id} value={d.id}>{d.nama} ({d.nomor_induk})</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="grid grid-cols-3 gap-3">
+                    <div className="space-y-1.5">
+                      <label className="block text-xs font-semibold text-slate-700 uppercase">Nama Kelas *</label>
+                      <input
+                        type="text"
+                        required
+                        placeholder="Contoh: IF-3A"
+                        value={kelasForm.nama_kelas}
+                        onChange={(e) => setKelasForm({ ...kelasForm, nama_kelas: e.target.value.toUpperCase() })}
+                        className="w-full p-2.5 border border-slate-300 rounded-xl text-xs sm:text-sm font-mono uppercase"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <label className="block text-xs font-semibold text-slate-700 uppercase">Semester *</label>
+                      <select
+                        value={kelasForm.semester}
+                        onChange={(e) => setKelasForm({ ...kelasForm, semester: e.target.value })}
+                        className="w-full p-2.5 border border-slate-300 rounded-xl text-xs sm:text-sm bg-white"
+                      >
+                        <option value="Ganjil">Ganjil</option>
+                        <option value="Genap">Genap</option>
+                      </select>
+                    </div>
+                    <div className="space-y-1.5">
+                      <label className="block text-xs font-semibold text-slate-700 uppercase">Tahun Ajaran *</label>
+                      <input
+                        type="text"
+                        required
+                        value={kelasForm.tahun_ajaran}
+                        onChange={(e) => setKelasForm({ ...kelasForm, tahun_ajaran: e.target.value })}
+                        className="w-full p-2.5 border border-slate-300 rounded-xl text-xs sm:text-sm font-mono"
+                      />
+                    </div>
+                  </div>
+                </>
+              )}
+
+              {/* Form Jadwal Reguler */}
+              {activeTab === 'jadwal' && (
+                <>
+                  <div className="space-y-1.5">
+                    <label className="block text-xs font-semibold text-slate-700 uppercase">Kelas & Mata Kuliah *</label>
+                    <select
+                      required
+                      value={jadwalForm.kelas_id}
+                      onChange={(e) => setJadwalForm({ ...jadwalForm, kelas_id: e.target.value })}
+                      className="w-full p-2.5 border border-slate-300 rounded-xl text-xs sm:text-sm bg-white"
+                    >
+                      <option value="">-- Pilih Kelas --</option>
+                      {kelasList.map((k) => (
+                        <option key={k.id} value={k.id}>Kelas {k.nama_kelas} - {k.mata_kuliah?.nama_mk}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="block text-xs font-semibold text-slate-700 uppercase">Ruangan Tetap *</label>
+                    <select
+                      required
+                      value={jadwalForm.ruangan_id}
+                      onChange={(e) => setJadwalForm({ ...jadwalForm, ruangan_id: e.target.value })}
+                      className="w-full p-2.5 border border-slate-300 rounded-xl text-xs sm:text-sm bg-white"
+                    >
+                      <option value="">-- Pilih Ruangan --</option>
+                      {ruanganList.map((r) => (
+                        <option key={r.id} value={r.id}>{r.kode_ruangan} ({r.jenis}, Kapasitas: {r.kapasitas})</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="grid grid-cols-3 gap-3">
+                    <div className="space-y-1.5">
+                      <label className="block text-xs font-semibold text-slate-700 uppercase">Hari Kuliah *</label>
+                      <select
+                        value={jadwalForm.hari}
+                        onChange={(e) => setJadwalForm({ ...jadwalForm, hari: parseInt(e.target.value, 10) })}
+                        className="w-full p-2.5 border border-slate-300 rounded-xl text-xs sm:text-sm bg-white"
+                      >
+                        {[1, 2, 3, 4, 5, 6].map((h) => (
+                          <option key={h} value={h}>{NAMA_HARI[h]}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="space-y-1.5">
+                      <label className="block text-xs font-semibold text-slate-700 uppercase">Jam Mulai *</label>
+                      <input
+                        type="time"
+                        required
+                        value={jadwalForm.jam_mulai}
+                        onChange={(e) => setJadwalForm({ ...jadwalForm, jam_mulai: e.target.value })}
+                        className="w-full p-2 border border-slate-300 rounded-xl text-xs sm:text-sm"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <label className="block text-xs font-semibold text-slate-700 uppercase">Jam Selesai *</label>
+                      <input
+                        type="time"
+                        required
+                        value={jadwalForm.jam_selesai}
+                        onChange={(e) => setJadwalForm({ ...jadwalForm, jam_selesai: e.target.value })}
+                        className="w-full p-2 border border-slate-300 rounded-xl text-xs sm:text-sm"
+                      />
+                    </div>
+                  </div>
+                </>
+              )}
+
+              <div className="pt-4 border-t border-slate-100 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsAddModalOpen(false)}
+                  className="px-4 py-2 border border-slate-300 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold shadow-md flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                >
+                  {submitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  <span>Simpan Data</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* CSV Import Modal */}
       {csvOpen && (

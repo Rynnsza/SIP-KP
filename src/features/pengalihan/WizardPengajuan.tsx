@@ -25,7 +25,7 @@ import {
 
 export const WizardPengajuan: React.FC = () => {
   const navigate = useNavigate();
-  const { profile } = useAuth();
+  const { profile, user } = useAuth();
   const { toast } = useToast();
 
   const [step, setStep] = useState(0);
@@ -66,7 +66,8 @@ export const WizardPengajuan: React.FC = () => {
 
   // 1. Load initial options (Kelas & Ruangan)
   useEffect(() => {
-    if (!profile?.id) return;
+    const userId = profile?.id || user?.id;
+    if (!userId) return;
 
     const loadInitial = async () => {
       try {
@@ -75,7 +76,7 @@ export const WizardPengajuan: React.FC = () => {
           supabase
             .from('kelas')
             .select('*, mata_kuliah(*)')
-            .eq('dosen_id', profile.id),
+            .eq('dosen_id', userId),
           supabase.from('ruangan').select('*').order('kode_ruangan'),
         ]);
 
@@ -89,7 +90,7 @@ export const WizardPengajuan: React.FC = () => {
     };
 
     loadInitial();
-  }, [profile?.id]);
+  }, [profile?.id, user?.id]);
 
   // 2. Load jadwal reguler saat kelas dipilih
   useEffect(() => {

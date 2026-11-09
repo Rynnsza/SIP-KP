@@ -178,3 +178,4 @@ create policy "adm_manage_ruangan"
 
 -- Verifikasi akhir
 select 'RLS Sukses Diperbaiki!' as status;
+
