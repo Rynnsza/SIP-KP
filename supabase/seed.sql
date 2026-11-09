@@ -1,9 +1,8 @@
 -- ============================================================================
--- SIP-KP: Seed Data (Versi Terkini dengan Password Valid)
+-- SIP-KP: Seed Data (Lengkap dengan auth.users & auth.identities)
 -- Sistem Informasi Penjadwalan & Pengalihan Kuliah Pengganti
 -- ============================================================================
 -- Password default semua akun: Password123!
--- Di-hash menggunakan extensions.crypt / pgcrypto standar Supabase Auth
 -- ============================================================================
 
 create extension if not exists pgcrypto with schema extensions;
@@ -45,14 +44,15 @@ insert into public.mata_kuliah (id, kode_mk, nama_mk, sks) values
   ('20000000-0000-0000-0000-000000000008', 'TIF-402', 'Pengolahan Citra Digital', 3);
 
 -- --------------------------------------------------------------------------
--- 3. Akun & Profil Pengguna (auth.users + profiles)
--- Menggunakan ekstensi pgcrypto untuk hash valid 'Password123!'
+-- 3. Akun & Profil Pengguna (auth.users + auth.identities + profiles)
 -- --------------------------------------------------------------------------
 do $$
 declare
   v_admin_id uuid := '00000000-0000-0000-0000-000000000001';
   v_pw_hash text;
+  v_has_provider_id boolean;
   v_uid uuid;
+  v_email text;
   i integer;
   v_nim text;
   v_nama text;
@@ -79,81 +79,97 @@ declare
     'nurul@unuja.ac.id'
   ];
 begin
-  -- Buat hash password Password123! secara dinamis via pgcrypto
+  -- 1. Buat hash password
   begin
     v_pw_hash := extensions.crypt('Password123!', extensions.gen_salt('bf', 10));
   exception when others then
     v_pw_hash := crypt('Password123!', gen_salt('bf', 10));
   end;
 
+  select exists (
+    select 1 from information_schema.columns
+     where table_schema = 'auth' and table_name = 'identities' and column_name = 'provider_id'
+  ) into v_has_provider_id;
+
   -- 3.1 Admin Prodi
+  v_email := 'adm001@login.sip-kp.example';
   insert into auth.users (
     id, instance_id, aud, role, email, encrypted_password, email_confirmed_at,
     raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
     confirmation_token, recovery_token
   ) values (
-    v_admin_id,
-    '00000000-0000-0000-0000-000000000000',
-    'authenticated',
-    'authenticated',
-    'ADM001@login.sip-kp.example',
-    v_pw_hash,
-    now(),
+    v_admin_id, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
+    v_email, v_pw_hash, now(),
     '{"provider":"email","providers":["email"]}',
     '{"role":"admin_prodi","nama":"Biro Akademik FT"}',
-    now(),
-    now(),
-    '',
-    ''
+    now(), now(), '', ''
   ) on conflict (id) do update set
     encrypted_password = excluded.encrypted_password,
     email = excluded.email,
     updated_at = now();
 
+  delete from auth.identities where user_id = v_admin_id and provider = 'email';
+  if v_has_provider_id then
+    execute format(
+      'insert into auth.identities (id, user_id, identity_data, provider, provider_id, last_sign_in_at, created_at, updated_at)
+       values (%L, %L, %L::jsonb, %L, %L, now(), now(), now())',
+      v_admin_id::text, v_admin_id, jsonb_build_object('sub', v_admin_id::text, 'email', v_email), 'email', v_admin_id::text
+    );
+  else
+    execute format(
+      'insert into auth.identities (id, user_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
+       values (%L, %L, %L::jsonb, %L, now(), now(), now())',
+      v_admin_id::text, v_admin_id, jsonb_build_object('sub', v_admin_id::text, 'email', v_email), 'email'
+    );
+  end if;
+
   insert into public.profiles (id, nomor_induk, nama, email, role, aktif)
   values (v_admin_id, 'ADM001', 'Biro Akademik FT UNUJA', 'admin@ft.unuja.ac.id', 'admin_prodi', true)
-  on conflict (id) do update set
-    nama = excluded.nama,
-    role = excluded.role,
-    aktif = true;
+  on conflict (id) do update set nama = excluded.nama, role = excluded.role, aktif = true;
 
   -- 3.2 Lima Dosen
   for i in 1..5 loop
+    v_email := v_dosen_nidn[i] || '@login.sip-kp.example';
     insert into auth.users (
       id, instance_id, aud, role, email, encrypted_password, email_confirmed_at,
       raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
       confirmation_token, recovery_token
     ) values (
-      v_dosen_ids[i],
-      '00000000-0000-0000-0000-000000000000',
-      'authenticated',
-      'authenticated',
-      v_dosen_nidn[i] || '@login.sip-kp.example',
-      v_pw_hash,
-      now(),
+      v_dosen_ids[i], '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
+      v_email, v_pw_hash, now(),
       '{"provider":"email","providers":["email"]}',
       jsonb_build_object('role', 'dosen', 'nama', v_dosen_nama[i]),
-      now(),
-      now(),
-      '',
-      ''
+      now(), now(), '', ''
     ) on conflict (id) do update set
       encrypted_password = excluded.encrypted_password,
       email = excluded.email,
       updated_at = now();
 
+    delete from auth.identities where user_id = v_dosen_ids[i] and provider = 'email';
+    if v_has_provider_id then
+      execute format(
+        'insert into auth.identities (id, user_id, identity_data, provider, provider_id, last_sign_in_at, created_at, updated_at)
+         values (%L, %L, %L::jsonb, %L, %L, now(), now(), now())',
+        v_dosen_ids[i]::text, v_dosen_ids[i], jsonb_build_object('sub', v_dosen_ids[i]::text, 'email', v_email), 'email', v_dosen_ids[i]::text
+      );
+    else
+      execute format(
+        'insert into auth.identities (id, user_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
+         values (%L, %L, %L::jsonb, %L, now(), now(), now())',
+        v_dosen_ids[i]::text, v_dosen_ids[i], jsonb_build_object('sub', v_dosen_ids[i]::text, 'email', v_email), 'email'
+      );
+    end if;
+
     insert into public.profiles (id, nomor_induk, nama, email, role, aktif)
     values (v_dosen_ids[i], v_dosen_nidn[i], v_dosen_nama[i], v_dosen_email[i], 'dosen', true)
-    on conflict (id) do update set
-      nama = excluded.nama,
-      role = excluded.role,
-      aktif = true;
+    on conflict (id) do update set nama = excluded.nama, role = excluded.role, aktif = true;
   end loop;
 
   -- 3.3 62 Mahasiswa (NIM: 2321400101 s.d. 2321400162)
   for i in 1..62 loop
     v_uid := ('00000000-0000-0000-0000-' || lpad(i::text, 12, '0'))::uuid;
     v_nim := '2321400' || lpad(i::text, 3, '0');
+    v_email := v_nim || '@login.sip-kp.example';
     v_nama := 'Mahasiswa ' || i;
 
     insert into auth.users (
@@ -161,36 +177,39 @@ begin
       raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
       confirmation_token, recovery_token
     ) values (
-      v_uid,
-      '00000000-0000-0000-0000-000000000000',
-      'authenticated',
-      'authenticated',
-      v_nim || '@login.sip-kp.example',
-      v_pw_hash,
-      now(),
+      v_uid, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
+      v_email, v_pw_hash, now(),
       '{"provider":"email","providers":["email"]}',
       jsonb_build_object('role', 'mahasiswa', 'nama', v_nama),
-      now(),
-      now(),
-      '',
-      ''
+      now(), now(), '', ''
     ) on conflict (id) do update set
       encrypted_password = excluded.encrypted_password,
       email = excluded.email,
       updated_at = now();
 
+    delete from auth.identities where user_id = v_uid and provider = 'email';
+    if v_has_provider_id then
+      execute format(
+        'insert into auth.identities (id, user_id, identity_data, provider, provider_id, last_sign_in_at, created_at, updated_at)
+         values (%L, %L, %L::jsonb, %L, %L, now(), now(), now())',
+        v_uid::text, v_uid, jsonb_build_object('sub', v_uid::text, 'email', v_email), 'email', v_uid::text
+      );
+    else
+      execute format(
+        'insert into auth.identities (id, user_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
+         values (%L, %L, %L::jsonb, %L, now(), now(), now())',
+        v_uid::text, v_uid, jsonb_build_object('sub', v_uid::text, 'email', v_email), 'email'
+      );
+    end if;
+
     insert into public.profiles (id, nomor_induk, nama, email, role, aktif)
     values (v_uid, v_nim, v_nama, v_nim || '@mhs.unuja.ac.id', 'mahasiswa', true)
-    on conflict (id) do update set
-      nama = excluded.nama,
-      role = excluded.role,
-      aktif = true;
+    on conflict (id) do update set nama = excluded.nama, role = excluded.role, aktif = true;
   end loop;
 end $$;
 
 -- --------------------------------------------------------------------------
 -- 4. Kelas Perkuliahan (10 Kelas)
--- Semester Ganjil 2026/2027
 -- --------------------------------------------------------------------------
 insert into public.kelas (id, mata_kuliah_id, dosen_id, nama_kelas, tahun_ajaran, semester) values
   ('30000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-000000000011', 'IF-3A', '2026/2027', 'Ganjil'),
