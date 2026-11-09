@@ -15,11 +15,15 @@ language sql stable
 security definer
 set search_path = public
 as $$
-  select role from public.profiles where id = auth.uid() and aktif
+  select coalesce(
+    (nullif(auth.jwt() -> 'user_metadata' ->> 'role', ''))::public.user_role,
+    (nullif(auth.jwt() -> 'app_metadata' ->> 'role', ''))::public.user_role,
+    (select role from public.profiles where id = auth.uid() and aktif limit 1)
+  );
 $$;
 
 comment on function public.auth_role() is
-  'Mengembalikan user_role dari pengguna yang sedang login (hanya jika aktif)';
+  'Mengembalikan user_role dari JWT metadata atau fallback ke tabel profiles (anti-recursion)';
 
 -- --------------------------------------------------------------------------
 -- 1. Enable RLS on ALL tables
@@ -39,32 +43,24 @@ alter table public.audit_log          enable row level security;
 -- 2. PROFILES
 -- ==========================================================================
 
--- Mahasiswa: hanya boleh melihat data diri sendiri
-create policy "mhs_select_own_profile"
+-- Setiap user authenticated boleh melihat profil dirinya sendiri (tanpa rekursi)
+create policy "users_select_own_profile"
   on public.profiles for select
   to authenticated
-  using (
-    auth_role() = 'mahasiswa'
-    and id = auth.uid()
-  );
+  using (id = auth.uid());
 
--- Dosen: boleh melihat diri sendiri + mahasiswa yang ada di kelas mereka
-create policy "dsn_select_profiles"
+-- Dosen: boleh melihat mahasiswa yang ada di kelas yang mereka ampu
+create policy "dsn_select_mahasiswa"
   on public.profiles for select
   to authenticated
   using (
     auth_role() = 'dosen'
-    and (
-      id = auth.uid()
-      or (
-        role = 'mahasiswa'
-        and id in (
-          select pk.mahasiswa_id
-            from public.peserta_kelas pk
-            join public.kelas k on k.id = pk.kelas_id
-           where k.dosen_id = auth.uid()
-        )
-      )
+    and role = 'mahasiswa'
+    and id in (
+      select pk.mahasiswa_id
+        from public.peserta_kelas pk
+        join public.kelas k on k.id = pk.kelas_id
+       where k.dosen_id = auth.uid()
     )
   );
 
@@ -73,6 +69,13 @@ create policy "adm_select_all_profiles"
   on public.profiles for select
   to authenticated
   using (auth_role() = 'admin_prodi');
+
+-- User: boleh update profil miliknya sendiri
+create policy "users_update_own_profile"
+  on public.profiles for update
+  to authenticated
+  using (id = auth.uid())
+  with check (id = auth.uid());
 
 -- Admin: boleh insert profil (via Edge Function admin-create-user)
 create policy "adm_insert_profiles"

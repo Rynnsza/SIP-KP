@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { NavLink, Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../features/auth/AuthProvider';
 import { supabase } from '../lib/supabase';
+import unujaLogo from '../assets/UNUJA.png';
 import {
   LayoutDashboard,
   Calendar,
@@ -16,6 +17,7 @@ import {
   Menu,
   X,
   ChevronRight,
+  UserCog,
 } from 'lucide-react';
 
 export const AppShell: React.FC = () => {
@@ -134,6 +136,13 @@ export const AppShell: React.FC = () => {
       roles: ['mahasiswa', 'dosen', 'admin_prodi'],
       badge: unreadCount > 0 ? unreadCount : undefined,
     },
+    // Pengaturan Profil
+    {
+      label: 'Pengaturan Profil',
+      path: '/profil',
+      icon: UserCog,
+      roles: ['mahasiswa', 'dosen', 'admin_prodi'],
+    },
   ];
 
   const filteredNavItems = navItems.filter(
@@ -145,9 +154,13 @@ export const AppShell: React.FC = () => {
       {/* ─── SIDEBAR (Desktop) ──────────────────────────────────────────────── */}
       <aside className="hidden lg:flex flex-col w-64 bg-[#0a192f] text-white shrink-0 border-r border-slate-800 select-none">
         {/* Brand Header */}
-        <div className="p-5 border-b border-white/10 flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-blue-600 flex items-center justify-center font-display font-extrabold text-white text-base shadow-md">
-            FT
+        <div className="p-4 border-b border-white/10 flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-white/10 p-1 flex items-center justify-center border border-white/15 shadow-md shrink-0">
+            <img
+              src={unujaLogo}
+              alt="Logo UNUJA"
+              className="w-full h-full object-contain filter drop-shadow"
+            />
           </div>
           <div className="flex flex-col min-w-0">
             <span className="text-xs uppercase tracking-widest text-blue-300 font-bold truncate">
@@ -160,12 +173,16 @@ export const AppShell: React.FC = () => {
         </div>
 
         {/* User Identity Chip */}
-        <div className="p-4 mx-3 my-3 rounded-xl bg-white/5 border border-white/10 flex items-center gap-3">
-          <div className="w-8 h-8 rounded-full bg-blue-500/20 text-blue-300 flex items-center justify-center font-bold text-xs uppercase border border-blue-400/30">
+        <button
+          onClick={() => navigate('/profil')}
+          className="p-3 mx-3 my-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 flex items-center gap-3 text-left transition-all cursor-pointer group"
+          title="Buka Pengaturan Profil"
+        >
+          <div className="w-9 h-9 rounded-full bg-blue-500/20 text-blue-300 flex items-center justify-center font-bold text-xs uppercase border border-blue-400/30 shrink-0 group-hover:border-blue-400/60">
             {profile?.nama?.charAt(0) || 'U'}
           </div>
-          <div className="flex flex-col min-w-0">
-            <span className="text-xs font-semibold text-white truncate">
+          <div className="flex flex-col min-w-0 flex-1">
+            <span className="text-xs font-semibold text-white truncate group-hover:text-blue-200">
               {profile?.nama || 'Pengguna'}
             </span>
             <div className="flex items-center gap-1.5">
@@ -177,7 +194,7 @@ export const AppShell: React.FC = () => {
               </span>
             </div>
           </div>
-        </div>
+        </button>
 
         {/* Navigation Links */}
         <nav className="flex-1 px-3 py-2 space-y-1 overflow-y-auto">
@@ -224,15 +241,24 @@ export const AppShell: React.FC = () => {
       </aside>
 
       {/* ─── MOBILE DRAWER & NAVBAR ────────────────────────────────────────── */}
-      <div className="lg:hidden bg-[#0a192f] text-white p-4 border-b border-slate-800 flex items-center justify-between sticky top-0 z-40 shadow-sm">
+      <div className="lg:hidden bg-[#0a192f] text-white p-3.5 border-b border-slate-800 flex items-center justify-between sticky top-0 z-40 shadow-sm">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center font-display font-bold text-white text-sm">
-            FT
+          <div className="w-8 h-8 rounded-lg bg-white/10 p-1 flex items-center justify-center border border-white/15 shadow-sm shrink-0">
+            <img src={unujaLogo} alt="Logo UNUJA" className="w-full h-full object-contain" />
           </div>
           <span className="font-display font-bold text-sm tracking-tight">SIP-KP UNUJA</span>
         </div>
 
         <div className="flex items-center gap-2">
+          {/* Profile Quick Link Mobile */}
+          <button
+            onClick={() => navigate('/profil')}
+            className="p-2 rounded-lg bg-white/5 text-slate-300 hover:text-white"
+            title="Profil"
+          >
+            <UserCog className="w-5 h-5" />
+          </button>
+
           {/* Notification Quick Link */}
           <button
             onClick={() => navigate('/notifikasi')}
@@ -312,7 +338,8 @@ export const AppShell: React.FC = () => {
       <main className="flex-1 flex flex-col min-w-0 overflow-y-auto">
         {/* Top Header Bar */}
         <header className="hidden lg:flex items-center justify-between h-16 px-8 bg-white border-b border-slate-200">
-          <div className="flex items-center gap-2 text-xs text-slate-500">
+          <div className="flex items-center gap-3 text-xs text-slate-500">
+            <img src={unujaLogo} alt="Logo UNUJA" className="w-8 h-8 object-contain drop-shadow-xs" />
             <span className="font-semibold text-slate-800">Teknik Informatika UNUJA</span>
             <span>•</span>
             <span className="text-slate-400">Semester Ganjil 2026/2027</span>
@@ -333,20 +360,24 @@ export const AppShell: React.FC = () => {
               )}
             </button>
 
-            {/* User Pill */}
-            <div className="flex items-center gap-2.5 pl-3 border-l border-slate-200">
-              <div className="w-8 h-8 rounded-full bg-blue-100 text-blue-800 flex items-center justify-center font-bold text-xs uppercase">
+            {/* User Pill Button to Profile */}
+            <button
+              onClick={() => navigate('/profil')}
+              className="flex items-center gap-2.5 pl-3 border-l border-slate-200 hover:opacity-85 transition-opacity cursor-pointer group text-left"
+              title="Buka Pengaturan Profil"
+            >
+              <div className="w-8 h-8 rounded-full bg-blue-100 text-blue-800 flex items-center justify-center font-bold text-xs uppercase border border-blue-200 group-hover:bg-blue-200 transition-colors">
                 {profile?.nama?.charAt(0) || 'U'}
               </div>
               <div className="flex flex-col text-left">
-                <span className="text-xs font-bold text-slate-900 truncate max-w-[150px]">
+                <span className="text-xs font-bold text-slate-900 truncate max-w-[150px] group-hover:text-blue-600">
                   {profile?.nama || 'Pengguna'}
                 </span>
                 <span className="text-[10px] text-slate-500 font-mono">
                   {profile?.nomor_induk}
                 </span>
               </div>
-            </div>
+            </button>
           </div>
         </header>
 

@@ -25,3 +25,4 @@ begin
 
   raise notice 'Password untuk seluruh akun telah berhasil diperbarui ke: Password123!';
 end $$;
+

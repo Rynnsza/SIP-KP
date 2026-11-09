@@ -21,6 +21,7 @@ import { AuditLogPage } from '../features/admin/AuditLogPage';
 // Calendar & Notifications
 import { JadwalKalenderPage } from '../features/jadwal/JadwalKalenderPage';
 import { NotifikasiPage } from '../features/notifikasi/NotifikasiPage';
+import { ProfileSettingsPage } from '../features/profile/ProfileSettingsPage';
 
 export const router = createBrowserRouter([
   // Public route
@@ -112,6 +113,11 @@ export const router = createBrowserRouter([
       {
         path: 'notifikasi',
         element: <NotifikasiPage />,
+      },
+      // Profile Settings
+      {
+        path: 'profil',
+        element: <ProfileSettingsPage />,
       },
     ],
   },

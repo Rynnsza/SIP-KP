@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from './AuthProvider';
+import unujaLogo from '../../assets/UNUJA.png';
 import { 
   BadgeCheck, 
   Lock, 
@@ -68,10 +69,12 @@ export const LoginPage: React.FC = () => {
         <div className="relative z-10 space-y-6 lg:space-y-8 max-w-xl mx-auto lg:mx-0 w-full">
           {/* University & Faculty Branding Crest */}
           <div className="flex items-center gap-3.5">
-            <div className="p-2 bg-white/10 backdrop-blur-md rounded-xl border border-white/15 shadow-sm flex items-center justify-center shrink-0">
-              <div className="h-10 w-10 rounded-lg bg-blue-600 flex items-center justify-center text-white font-display font-extrabold text-lg border border-white/20">
-                FT
-              </div>
+            <div className="p-1.5 bg-white/10 backdrop-blur-md rounded-2xl border border-white/20 shadow-md flex items-center justify-center shrink-0">
+              <img
+                src={unujaLogo}
+                alt="Logo Universitas Nurul Jadid (UNUJA)"
+                className="h-12 w-12 object-contain filter drop-shadow"
+              />
             </div>
             <div className="flex flex-col">
               <span className="text-xs uppercase tracking-widest text-blue-200 font-bold">
@@ -189,20 +192,42 @@ export const LoginPage: React.FC = () => {
       {/* RIGHT COLUMN: Enterprise Authentication Console */}
       <div className="bg-white flex items-center justify-center p-6 sm:p-10 lg:p-14">
         <div className="w-full max-w-md space-y-6">
+          {/* Mobile Header Branding with UNUJA Logo */}
+          <div className="flex items-center gap-3 pb-2 lg:hidden">
+            <img
+              src={unujaLogo}
+              alt="Logo UNUJA"
+              className="h-11 w-11 object-contain drop-shadow-sm"
+            />
+            <div>
+              <div className="text-xs font-bold text-slate-800 uppercase tracking-wider">
+                Universitas Nurul Jadid
+              </div>
+              <div className="text-xs text-slate-500">Fakultas Teknik • Teknik Informatika</div>
+            </div>
+          </div>
+
           {/* Access Hierarchy Pill */}
           <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200 shadow-sm text-xs font-medium">
             <BadgeCheck className="w-4 h-4 text-blue-600" />
             <span>Mendukung Akun: Mahasiswa | Dosen | Admin Prodi</span>
           </div>
 
-          {/* Heading Typography */}
-          <div className="space-y-1">
-            <h2 className="text-2xl sm:text-3xl font-bold font-display text-slate-900 tracking-tight">
-              Selamat Datang Kembali
-            </h2>
-            <p className="text-sm text-slate-500">
-              Silakan masukkan kredensial akun Anda untuk mengakses sistem
-            </p>
+          {/* Heading Typography with Desktop UNUJA Logo */}
+          <div className="flex items-center justify-between gap-4">
+            <div className="space-y-1">
+              <h2 className="text-2xl sm:text-3xl font-bold font-display text-slate-900 tracking-tight">
+                Selamat Datang Kembali
+              </h2>
+              <p className="text-sm text-slate-500">
+                Silakan masukkan kredensial akun Anda untuk mengakses sistem
+              </p>
+            </div>
+            <img
+              src={unujaLogo}
+              alt="Logo UNUJA"
+              className="hidden sm:block h-14 w-14 object-contain shrink-0 drop-shadow-sm p-0.5"
+            />
           </div>
 
           {/* Error Alert Banner */}

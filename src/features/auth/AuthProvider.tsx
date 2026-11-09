@@ -61,11 +61,12 @@ export function AuthProvider({ children }: AuthProviderProps) {
       const { data: { session } } = await supabase.auth.getSession();
       if (session?.user) {
         const profile = await fetchProfile(session.user.id);
+        const metaRole = (session.user.user_metadata?.role as UserRole) ?? null;
         setState({
           session,
           user: session.user,
           profile,
-          role: profile?.role ?? null,
+          role: profile?.role ?? metaRole,
           loading: false,
         });
       } else {
@@ -80,11 +81,12 @@ export function AuthProvider({ children }: AuthProviderProps) {
       async (event: string, session: Session | null) => {
         if (event === 'SIGNED_IN' && session?.user) {
           const profile = await fetchProfile(session.user.id);
+          const metaRole = (session.user.user_metadata?.role as UserRole) ?? null;
           setState({
             session,
             user: session.user,
             profile,
-            role: profile?.role ?? null,
+            role: profile?.role ?? metaRole,
             loading: false,
           });
         } else if (event === 'SIGNED_OUT') {

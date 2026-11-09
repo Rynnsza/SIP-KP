@@ -23,6 +23,6 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
  * Example: "2321400173" → "2321400173@login.sip-kp.example"
  */
 export function buildSyntheticEmail(nomorInduk: string): string {
-  return `${nomorInduk}@login.sip-kp.example`;
+  return `${nomorInduk.trim().toLowerCase()}@login.sip-kp.example`;
 }
 
