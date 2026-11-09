@@ -21,6 +21,7 @@ import {
   Send,
   Upload,
   Loader2,
+  AlertCircle,
 } from 'lucide-react';
 
 export const WizardPengajuan: React.FC = () => {
@@ -342,6 +343,18 @@ export const WizardPengajuan: React.FC = () => {
                     </option>
                   ))}
                 </select>
+
+                {kelasList.length === 0 && (
+                  <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl flex items-start gap-2.5 text-xs text-amber-800">
+                    <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                    <div>
+                      <p className="font-semibold">Belum Ada Kelas yang Diplotkan</p>
+                      <p className="text-amber-700 mt-0.5">
+                        Anda belum memiliki kelas yang ditugaskan oleh Program Studi. Silakan koordinasi dengan Admin Prodi untuk penetapan kelas di menu <strong>Data Master</strong>.
+                      </p>
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* Sesi Reguler Selection */}
