@@ -1,6 +1,6 @@
 -- ============================================================================
--- SIP-KP: Script Perbaikan Otentikasi Supabase Auth & Identities
--- Jalankan query ini di Supabase SQL Editor
+-- SIP-KP: Script Perbaikan Otentikasi Supabase Auth & Identities (Revisi)
+-- Mengatasi generated column 'confirmed_at' & sinkronisasi auth.identities
 -- ============================================================================
 
 create extension if not exists pgcrypto with schema extensions;
@@ -8,10 +8,6 @@ create extension if not exists pgcrypto with schema extensions;
 do $$
 declare
   v_pw_hash text;
-  v_has_provider_id boolean;
-  v_has_confirmed_at boolean;
-  v_has_is_sso boolean;
-  r record;
 begin
   -- 1. Buat hash bcrypt valid untuk Password123!
   begin
@@ -20,60 +16,52 @@ begin
     v_pw_hash := crypt('Password123!', gen_salt('bf', 10));
   end;
 
-  -- 2. Deteksi kolom yang tersedia di auth.users & auth.identities
-  select exists (
-    select 1 from information_schema.columns
-     where table_schema = 'auth' and table_name = 'identities' and column_name = 'provider_id'
-  ) into v_has_provider_id;
-
-  select exists (
-    select 1 from information_schema.columns
-     where table_schema = 'auth' and table_name = 'users' and column_name = 'confirmed_at'
-  ) into v_has_confirmed_at;
-
-  select exists (
-    select 1 from information_schema.columns
-     where table_schema = 'auth' and table_name = 'users' and column_name = 'is_sso_user'
-  ) into v_has_is_sso;
-
-  -- 3. Perbarui seluruh pengguna SIP-KP di auth.users
+  -- 2. Perbarui seluruh pengguna SIP-KP di auth.users
+  -- Catatan: jangan update kolom 'confirmed_at' karena merupakan generated column
   update auth.users
      set encrypted_password = v_pw_hash,
          email_confirmed_at = coalesce(email_confirmed_at, now()),
          raw_app_meta_data = '{"provider":"email","providers":["email"]}'::jsonb,
+         raw_user_meta_data = coalesce(raw_user_meta_data, '{}'::jsonb),
          aud = 'authenticated',
          role = 'authenticated',
          updated_at = now()
    where email like '%@login.sip-kp.example';
 
-  if v_has_confirmed_at then
-    execute 'update auth.users set confirmed_at = now() where email like ''%@login.sip-kp.example'' and confirmed_at is null';
+  -- 3. Hapus dan buat ulang data di auth.identities untuk semua akun SIP-KP
+  delete from auth.identities
+   where user_id in (select id from auth.users where email like '%@login.sip-kp.example');
+
+  -- 4. Sisipkan identity resmi email sesuai versi skema Supabase
+  if exists (
+    select 1 from information_schema.columns
+     where table_schema = 'auth' and table_name = 'identities' and column_name = 'provider_id'
+  ) then
+    insert into auth.identities (id, user_id, identity_data, provider, provider_id, last_sign_in_at, created_at, updated_at)
+    select
+      gen_random_uuid(),
+      u.id,
+      jsonb_build_object('sub', u.id::text, 'email', u.email),
+      'email',
+      u.id::text,
+      now(),
+      now(),
+      now()
+    from auth.users u
+    where u.email like '%@login.sip-kp.example';
+  else
+    insert into auth.identities (id, user_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
+    select
+      u.id::text,
+      u.id,
+      jsonb_build_object('sub', u.id::text, 'email', u.email),
+      'email',
+      now(),
+      now(),
+      now()
+    from auth.users u
+    where u.email like '%@login.sip-kp.example';
   end if;
 
-  if v_has_is_sso then
-    execute 'update auth.users set is_sso_user = false where email like ''%@login.sip-kp.example''';
-  end if;
-
-  -- 4. Pastikan setiap user memiliki pasangan di auth.identities (Kunci Login GoTrue)
-  for r in select id, email from auth.users where email like '%@login.sip-kp.example' loop
-    -- Hapus identity lama jika ada duplikasi/corrupted
-    delete from auth.identities where user_id = r.id and provider = 'email';
-
-    -- Sisipkan identity resmi email
-    if v_has_provider_id then
-      execute format(
-        'insert into auth.identities (id, user_id, identity_data, provider, provider_id, last_sign_in_at, created_at, updated_at)
-         values (%L, %L, %L::jsonb, %L, %L, now(), now(), now())',
-        r.id::text, r.id, jsonb_build_object('sub', r.id::text, 'email', r.email), 'email', r.id::text
-      );
-    else
-      execute format(
-        'insert into auth.identities (id, user_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
-         values (%L, %L, %L::jsonb, %L, now(), now(), now())',
-        r.id::text, r.id, jsonb_build_object('sub', r.id::text, 'email', r.email), 'email'
-      );
-    end if;
-  end loop;
-
-  raise notice 'Sukses! auth.users dan auth.identities telah disinkronkan dengan password: Password123!';
+  raise notice 'Sukses! Password dan identitas seluruh akun telah disinkronkan ke Password123!';
 end $$;
