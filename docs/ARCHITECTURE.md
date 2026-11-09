@@ -273,3 +273,4 @@ $$;
 | `notifikasi` | SELECT & UPDATE (`dibaca`) miliknya | SELECT & UPDATE (`dibaca`) miliknya | SELECT & UPDATE (`dibaca`) miliknya |
 | `audit_log` | Tidak Ada Akses | Tidak Ada Akses | SELECT (Read-only) |
 | Storage `lampiran-pengalihan` | Tidak Ada Akses | INSERT & SELECT di folder `/{uid}/*` | SELECT semua |
+

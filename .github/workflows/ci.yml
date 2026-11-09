@@ -31,3 +31,4 @@ jobs:
         env:
           VITE_SUPABASE_URL: https://dummy-sip-kp.supabase.co
           VITE_SUPABASE_ANON_KEY: dummy-anon-key-for-ci-build
+

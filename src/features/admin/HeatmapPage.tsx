@@ -1,13 +1,17 @@
-import { useState, useEffect } from 'react';
-import { supabase } from '../../lib/supabase';
-import type { HeatmapItem } from '../../types/database';
-import { NAMA_HARI } from '../../lib/waktu';
-import { Flame, Info } from 'lucide-react';
+import { useState, useEffect } from "react";
+import { supabase } from "../../lib/supabase";
+import type { HeatmapItem } from "../../types/database";
+import { NAMA_HARI } from "../../lib/waktu";
+import { Flame, Info } from "lucide-react";
 
 export const HeatmapPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [heatmapData, setHeatmapData] = useState<HeatmapItem[]>([]);
-  const [selectedCell, setSelectedCell] = useState<{ hari: number; jam: number; count: number } | null>(null);
+  const [selectedCell, setSelectedCell] = useState<{
+    hari: number;
+    jam: number;
+    count: number;
+  } | null>(null);
 
   // Jam 07:00 s.d. 16:00
   const hours = [7, 8, 9, 10, 11, 12, 13, 14, 15, 16];
@@ -24,16 +28,16 @@ export const HeatmapPage: React.FC = () => {
         const end = new Date(today);
         end.setMonth(today.getMonth() + 2); // 2 bulan ke depan
 
-        const { data, error } = await supabase.rpc('heatmap_konflik', {
-          p_mulai: start.toISOString().split('T')[0],
-          p_selesai: end.toISOString().split('T')[0],
+        const { data, error } = await supabase.rpc("heatmap_konflik", {
+          p_mulai: start.toISOString().split("T")[0],
+          p_selesai: end.toISOString().split("T")[0],
         });
 
         if (!error && data) {
           setHeatmapData(data as HeatmapItem[]);
         }
       } catch (err) {
-        console.error('Error fetching heatmap:', err);
+        console.error("Error fetching heatmap:", err);
       } finally {
         setLoading(false);
       }
@@ -50,11 +54,15 @@ export const HeatmapPage: React.FC = () => {
 
   // Kembalikan kelas warna berdasarkan intensitas konflik
   const getColorClass = (count: number) => {
-    if (count === 0) return 'bg-slate-50 text-slate-400 hover:bg-slate-100 border-slate-200';
-    if (count === 1) return 'bg-amber-100 text-amber-800 border-amber-300 hover:bg-amber-200';
-    if (count === 2) return 'bg-orange-200 text-orange-900 border-orange-400 hover:bg-orange-300';
-    if (count >= 3) return 'bg-red-500 text-white border-red-600 hover:bg-red-600 font-bold';
-    return 'bg-slate-50 border-slate-200';
+    if (count === 0)
+      return "bg-slate-50 text-slate-400 hover:bg-slate-100 border-slate-200";
+    if (count === 1)
+      return "bg-amber-100 text-amber-800 border-amber-300 hover:bg-amber-200";
+    if (count === 2)
+      return "bg-orange-200 text-orange-900 border-orange-400 hover:bg-orange-300";
+    if (count >= 3)
+      return "bg-red-500 text-white border-red-600 hover:bg-red-600 font-bold";
+    return "bg-slate-50 border-slate-200";
   };
 
   return (
@@ -66,7 +74,8 @@ export const HeatmapPage: React.FC = () => {
           <span>Bottleneck Heatmap (Titik Sumbat Jadwal)</span>
         </h1>
         <p className="text-xs text-slate-500">
-          Visualisasi konsentrasi kepadatan konflik jadwal dan pengalihan per hari dan jam perkuliahan.
+          Visualisasi konsentrasi kepadatan konflik jadwal dan pengalihan per
+          hari dan jam perkuliahan.
         </p>
       </div>
 
@@ -74,7 +83,11 @@ export const HeatmapPage: React.FC = () => {
       <div className="p-4 bg-blue-50/70 border border-blue-200/60 rounded-2xl flex items-start gap-3 text-xs text-blue-900">
         <Info className="w-5 h-5 text-blue-600 shrink-0 mt-0.5" />
         <div className="leading-relaxed">
-          <strong>Analisis Titik Sumbat:</strong> Sel dengan warna semakin pekat (oranye/merah) menunjukkan waktu perkuliahan yang paling sering mengalami konflik irisan ruangan dan padatnya jadwal dosen/mahasiswa. Gunakan informasi ini untuk mengarahkan pengalihan ke jam-jam yang lebih longgar.
+          <strong>Analisis Titik Sumbat:</strong> Sel dengan warna semakin pekat
+          (oranye/merah) menunjukkan waktu perkuliahan yang paling sering
+          mengalami konflik irisan ruangan dan padatnya jadwal dosen/mahasiswa.
+          Gunakan informasi ini untuk mengarahkan pengalihan ke jam-jam yang
+          lebih longgar.
         </div>
       </div>
 
@@ -99,7 +112,10 @@ export const HeatmapPage: React.FC = () => {
 
               {/* Baris per Hari */}
               {days.map((hari) => (
-                <div key={hari} className="grid grid-cols-11 gap-1.5 items-center text-xs">
+                <div
+                  key={hari}
+                  className="grid grid-cols-11 gap-1.5 items-center text-xs"
+                >
                   <div className="font-bold text-slate-800 text-xs py-2">
                     {NAMA_HARI[hari]}
                   </div>
@@ -114,11 +130,11 @@ export const HeatmapPage: React.FC = () => {
                         key={jam}
                         onClick={() => setSelectedCell({ hari, jam, count })}
                         className={`h-11 rounded-xl border flex items-center justify-center font-mono text-xs transition-all cursor-pointer ${getColorClass(
-                          count
-                        )} ${isSelected ? 'ring-2 ring-blue-600 scale-105 z-10' : ''}`}
+                          count,
+                        )} ${isSelected ? "ring-2 ring-blue-600 scale-105 z-10" : ""}`}
                         title={`${NAMA_HARI[hari]} pukul ${jam}:00 WIB (${count} catatan konflik)`}
                       >
-                        {count > 0 ? count : '·'}
+                        {count > 0 ? count : "·"}
                       </button>
                     );
                   })}
@@ -131,7 +147,9 @@ export const HeatmapPage: React.FC = () => {
         {/* Legend */}
         <div className="pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-4 text-xs">
           <div className="flex items-center gap-3">
-            <span className="text-slate-500 font-medium">Tingkat Kepadatan:</span>
+            <span className="text-slate-500 font-medium">
+              Tingkat Kepadatan:
+            </span>
             <div className="flex items-center gap-1.5">
               <span className="w-4 h-4 rounded bg-slate-100 border border-slate-200" />
               <span className="text-slate-600">0 (Kosong)</span>
@@ -152,8 +170,11 @@ export const HeatmapPage: React.FC = () => {
 
           {selectedCell && (
             <div className="text-slate-800 font-semibold bg-slate-100 px-3 py-1 rounded-lg">
-              Terpilih: {NAMA_HARI[selectedCell.hari]}, Pukul {selectedCell.jam}:00 WIB —{' '}
-              <span className="text-blue-700">{selectedCell.count} pengajuan / konflik</span>
+              Terpilih: {NAMA_HARI[selectedCell.hari]}, Pukul {selectedCell.jam}
+              :00 WIB —{" "}
+              <span className="text-blue-700">
+                {selectedCell.count} pengajuan / konflik
+              </span>
             </div>
           )}
         </div>

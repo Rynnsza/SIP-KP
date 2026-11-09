@@ -138,3 +138,4 @@ SIP-KP berhasil menjawab permasalahan koordinasi kuliah pengganti di Prodi Tekni
 8. **Rahman, M. A., Islam, M. S., & Hossain, M. Z. (2024).** Robust concurrency control and isolation in distributed cloud databases: An experimental study on row-level security and locking protocols. *Journal of Systems Architecture*, 148, 103078. https://doi.org/10.1016/j.sysarc.2024.103078
 9. **Kahar, M. N. M., & Kendall, G. (2024).** Great deluge hyper-heuristic for make-up class scheduling in multi-campus institutions. *Expert Systems with Applications*, 237, 121544. https://doi.org/10.1016/j.eswa.2023.121544
 10. **Almalki, S., & Basset, M. A. (2025).** Hybrid constraint satisfaction and machine learning approach for dynamic educational facility allocation and bottleneck mitigation. *Decision Support Systems*, 178, 114138. https://doi.org/10.1016/j.dss.2024.114138
+

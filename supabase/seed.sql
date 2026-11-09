@@ -322,3 +322,4 @@ insert into public.notifikasi (id, user_id, judul, pesan, jenis, ref_id, dibaca)
     '50000000-0000-0000-0000-000000000002',
     false
   );
+

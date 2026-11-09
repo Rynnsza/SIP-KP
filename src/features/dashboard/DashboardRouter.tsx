@@ -31,3 +31,4 @@ export const DashboardRouter: React.FC = () => {
 
   return <MahasiswaDashboard />;
 };
+
