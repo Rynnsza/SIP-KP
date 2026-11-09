@@ -4,10 +4,11 @@
    ═══════════════════════════════════════════════════════ */
 
 // ─── Enums ──────────────────────────────────────────────
-export type UserRole = 'admin_prodi' | 'dosen' | 'mahasiswa';
-export type JenisRuangan = 'teori' | 'lab';
-export type ModaKuliah = 'luring' | 'daring';
-export type StatusPengalihan = 'menunggu' | 'disetujui' | 'ditolak' | 'dibatalkan' | 'kedaluwarsa';
+export type UserRole = "admin_prodi" | "dosen" | "mahasiswa";
+export type JenisRuangan = "teori" | "lab";
+export type ModaKuliah = "luring" | "daring";
+export type StatusPengalihan =
+  "menunggu" | "disetujui" | "ditolak" | "dibatalkan" | "kedaluwarsa";
 
 // ─── Tables ─────────────────────────────────────────────
 export interface Profile {
@@ -135,7 +136,7 @@ export interface AuditLog {
 
 // ─── RPC Return Types ───────────────────────────────────
 export interface KonflikItem {
-  jenis: 'dosen' | 'mahasiswa' | 'ruangan' | 'kapasitas';
+  jenis: "dosen" | "mahasiswa" | "ruangan" | "kapasitas";
   pihak: string;
   rentang: string;
   jumlah: number;
@@ -173,7 +174,7 @@ export interface HasilPutusanPengalihan {
 
 export interface JadwalSayaItem {
   id: string;
-  jenis: 'reguler' | 'pengganti';
+  jenis: "reguler" | "pengganti";
   tanggal: string;
   hari: number;
   jam_mulai: string;
@@ -212,4 +213,3 @@ export interface PengajuanForm {
   alasan: string;
   lampiran?: File;
 }
-
