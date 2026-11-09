@@ -1,0 +1,85 @@
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    @apply antialiased;
+    font-variant-numeric: tabular-nums;
+  }
+
+  body {
+    @apply bg-surface text-slate-800 font-sans;
+  }
+
+  /* Focus visible styles for accessibility */
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-cobalt;
+  }
+
+  /* Scrollbar styling */
+  ::-webkit-scrollbar {
+    @apply w-2;
+  }
+
+  ::-webkit-scrollbar-track {
+    @apply bg-slate-100 rounded-full;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    @apply bg-slate-300 rounded-full hover:bg-slate-400;
+  }
+}
+
+@layer components {
+  /* Grid overlay pattern for branding panels */
+  .grid-overlay {
+    background-image: radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px);
+    background-size: 24px 24px;
+  }
+
+  /* Ambient lighting blur effect */
+  .ambient-blob {
+    @apply absolute rounded-full blur-3xl pointer-events-none;
+  }
+
+  /* Card elevations */
+  .card-level-1 {
+    @apply bg-white border border-slate-200 rounded-lg shadow-level-1;
+  }
+
+  .card-level-2 {
+    @apply bg-white border border-slate-300 rounded-lg shadow-level-2;
+  }
+
+  /* Status badges */
+  .badge-menunggu {
+    @apply bg-peringatan-bg text-peringatan-text;
+  }
+
+  .badge-disetujui {
+    @apply bg-sukses-bg text-sukses-text;
+  }
+
+  .badge-ditolak {
+    @apply bg-galat-bg text-galat-text;
+  }
+
+  .badge-dibatalkan {
+    @apply bg-slate-100 text-slate-600;
+  }
+
+  .badge-kedaluwarsa {
+    @apply bg-slate-100 text-slate-500;
+  }
+}
+
+@layer utilities {
+  /* Backdrop for modals */
+  .backdrop-overlay {
+    background-color: rgba(10, 25, 47, 0.45);
+    backdrop-filter: blur(4px);
+  }
+}
