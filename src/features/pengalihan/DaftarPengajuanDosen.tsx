@@ -16,7 +16,7 @@ import {
 
 export const DaftarPengajuanDosen: React.FC = () => {
   const navigate = useNavigate();
-  const { profile } = useAuth();
+  const { profile, user } = useAuth();
   const { toast } = useToast();
 
   const [loading, setLoading] = useState(true);
@@ -30,13 +30,14 @@ export const DaftarPengajuanDosen: React.FC = () => {
   const [cancelling, setCancelling] = useState(false);
 
   const fetchPengalihan = async () => {
-    if (!profile?.id) return;
+    const userId = profile?.id || user?.id;
+    if (!userId) return;
     try {
       setLoading(true);
       const { data, error } = await supabase
         .from('pengalihan_jadwal')
         .select('*, kelas(*, mata_kuliah(*)), ruangan(*)')
-        .eq('dibuat_oleh', profile.id)
+        .eq('dibuat_oleh', userId)
         .order('created_at', { ascending: false });
 
       if (!error && data) {
@@ -51,7 +52,7 @@ export const DaftarPengajuanDosen: React.FC = () => {
 
   useEffect(() => {
     fetchPengalihan();
-  }, [profile?.id]);
+  }, [profile?.id, user?.id]);
 
   const handleCancelSubmit = async () => {
     if (!selectedToCancel) return;
