@@ -287,20 +287,69 @@ export const AppShell: React.FC = () => {
             onClick={() => setMobileMenuOpen(false)}
           />
           <div className="relative w-72 bg-[#0a192f] text-white flex flex-col h-full shadow-2xl z-10">
-            <div className="p-5 border-b border-white/10 flex items-center justify-between">
-              <span className="font-display font-bold text-sm">Menu Navigasi</span>
-              <button onClick={() => setMobileMenuOpen(false)}>
-                <X className="w-5 h-5 text-slate-400" />
+            {/* Header Brand Sidebar Mobile */}
+            <div className="p-4 border-b border-white/10 flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-xl bg-white/10 p-1 flex items-center justify-center border border-white/15 shadow-md shrink-0">
+                  <img
+                    src={unujaLogo}
+                    alt="Logo UNUJA"
+                    className="w-full h-full object-contain filter drop-shadow"
+                  />
+                </div>
+                <div className="flex flex-col min-w-0">
+                  <span className="font-display font-bold text-sm tracking-tight text-white">
+                    SIP-KP UNUJA
+                  </span>
+                  <span className="text-[10px] text-blue-300 font-medium truncate">
+                    Teknik Informatika
+                  </span>
+                </div>
+              </div>
+              <button
+                onClick={() => setMobileMenuOpen(false)}
+                className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white transition-colors cursor-pointer"
+                title="Tutup Menu"
+              >
+                <X className="w-5 h-5" />
               </button>
             </div>
 
-            <nav className="flex-1 p-3 space-y-1 overflow-y-auto">
+            {/* User Identity Chip Mobile */}
+            <button
+              onClick={() => {
+                setMobileMenuOpen(false);
+                navigate('/profil');
+              }}
+              className="p-3 mx-3 my-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 flex items-center gap-3 text-left transition-all cursor-pointer group"
+              title="Buka Pengaturan Profil"
+            >
+              <div className="w-9 h-9 rounded-full bg-blue-500/20 text-blue-300 flex items-center justify-center font-bold text-xs uppercase border border-blue-400/30 shrink-0 group-hover:border-blue-400/60">
+                {profile?.nama?.charAt(0) || 'U'}
+              </div>
+              <div className="flex flex-col min-w-0 flex-1">
+                <span className="text-xs font-semibold text-white truncate group-hover:text-blue-200">
+                  {profile?.nama || 'Pengguna'}
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[10px] text-slate-400 font-mono">
+                    {profile?.nomor_induk}
+                  </span>
+                  <span className="text-[9px] px-1.5 py-0.2 rounded bg-blue-500/30 text-blue-200 uppercase font-semibold">
+                    {role}
+                  </span>
+                </div>
+              </div>
+            </button>
+
+            <nav className="flex-1 px-3 py-1 space-y-1 overflow-y-auto">
               {filteredNavItems.map((item) => {
                 const Icon = item.icon;
                 return (
                   <NavLink
                     key={item.path}
                     to={item.path}
+                    onClick={() => setMobileMenuOpen(false)}
                     className={({ isActive }) =>
                       `flex items-center justify-between px-3.5 py-3 rounded-xl text-xs font-medium ${
                         isActive ? 'bg-blue-600 text-white font-semibold' : 'text-slate-300'
