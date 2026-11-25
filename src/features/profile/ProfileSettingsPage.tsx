@@ -20,22 +20,24 @@ import {
   CheckCircle2,
   School,
   Sparkles,
-} from 'lucide-react';
+} from "lucide-react";
 
 export const ProfileSettingsPage: React.FC = () => {
   const { profile, role, refreshProfile } = useAuth();
-  const { toast } = useToast();
+  const { showToast } = useToast();
 
-  const [activeTab, setActiveTab] = useState<'info' | 'security' | 'academic'>('info');
+  const [activeTab, setActiveTab] = useState<"info" | "security" | "academic">(
+    "info",
+  );
 
   // Form Data Diri
-  const [nama, setNama] = useState(profile?.nama || '');
-  const [email, setEmail] = useState(profile?.email || '');
+  const [nama, setNama] = useState(profile?.nama || "");
+  const [email, setEmail] = useState(profile?.email || "");
   const [savingInfo, setSavingInfo] = useState(false);
 
   // Form Keamanan / Ganti Password
-  const [newPassword, setNewPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [savingPassword, setSavingPassword] = useState(false);
@@ -54,29 +56,29 @@ export const ProfileSettingsPage: React.FC = () => {
     if (!profile?.id) return;
 
     if (!nama.trim()) {
-      toast({ title: 'Gagal', description: 'Nama lengkap tidak boleh kosong', variant: 'error' });
+      showToast("error", "Nama lengkap tidak boleh kosong");
       return;
     }
 
     try {
       setSavingInfo(true);
       const { error } = await supabase
-        .from('profiles')
+        .from("profiles")
         .update({
           nama: nama.trim(),
           email: email.trim(),
         })
-        .eq('id', profile.id);
+        .eq("id", profile.id);
 
       if (error) {
-        toast({ title: 'Gagal Menyimpan Profil', description: error.message, variant: 'error' });
+        showToast("error", `Gagal menyimpan profil: ${error.message}`);
         return;
       }
 
       await refreshProfile();
-      toast({ title: 'Berhasil', description: 'Data profil berhasil diperbarui', variant: 'success' });
+      showToast("success", "Data profil berhasil diperbarui");
     } catch {
-      toast({ title: 'Kesalahan Sistem', description: 'Terjadi kesalahan sistem saat menyimpan profil', variant: 'error' });
+      showToast("error", "Terjadi kesalahan sistem saat menyimpan profil");
     } finally {
       setSavingInfo(false);
     }
@@ -87,12 +89,12 @@ export const ProfileSettingsPage: React.FC = () => {
     e.preventDefault();
 
     if (newPassword.length < 8) {
-      toast({ title: 'Kata Sandi Terlalu Pendek', description: 'Kata sandi baru minimal harus 8 karakter', variant: 'error' });
+      showToast("error", "Kata sandi baru minimal harus 8 karakter");
       return;
     }
 
     if (newPassword !== confirmPassword) {
-      toast({ title: 'Konfirmasi Sandi Gagal', description: 'Konfirmasi kata sandi tidak cocok', variant: 'error' });
+      showToast("error", "Konfirmasi kata sandi tidak cocok");
       return;
     }
 
@@ -103,15 +105,15 @@ export const ProfileSettingsPage: React.FC = () => {
       });
 
       if (error) {
-        toast({ title: 'Gagal Mengubah Sandi', description: error.message, variant: 'error' });
+        showToast("error", `Gagal mengubah kata sandi: ${error.message}`);
         return;
       }
 
-      setNewPassword('');
-      setConfirmPassword('');
-      toast({ title: 'Sandi Berhasil Diperbarui', description: 'Kata sandi akun Anda berhasil diperbarui', variant: 'success' });
+      setNewPassword("");
+      setConfirmPassword("");
+      showToast("success", "Kata sandi akun Anda berhasil diperbarui");
     } catch {
-      toast({ title: 'Kesalahan Sistem', description: 'Terjadi kesalahan saat memperbarui kata sandi', variant: 'error' });
+      showToast("error", "Terjadi kesalahan saat memperbarui kata sandi");
     } finally {
       setSavingPassword(false);
     }
@@ -119,24 +121,24 @@ export const ProfileSettingsPage: React.FC = () => {
 
   const getRoleBadge = () => {
     switch (role) {
-      case 'admin_prodi':
+      case "admin_prodi":
         return {
-          label: 'Admin Program Studi',
-          bg: 'bg-purple-500/20 text-purple-200 border-purple-400/30',
-          dot: 'bg-purple-400',
+          label: "Admin Program Studi",
+          bg: "bg-purple-500/20 text-purple-200 border-purple-400/30",
+          dot: "bg-purple-400",
         };
-      case 'dosen':
+      case "dosen":
         return {
-          label: 'Dosen Pengampu',
-          bg: 'bg-blue-500/20 text-blue-200 border-blue-400/30',
-          dot: 'bg-blue-400',
+          label: "Dosen Pengampu",
+          bg: "bg-blue-500/20 text-blue-200 border-blue-400/30",
+          dot: "bg-blue-400",
         };
-      case 'mahasiswa':
+      case "mahasiswa":
       default:
         return {
-          label: 'Mahasiswa',
-          bg: 'bg-emerald-500/20 text-emerald-200 border-emerald-400/30',
-          dot: 'bg-emerald-400',
+          label: "Mahasiswa",
+          bg: "bg-emerald-500/20 text-emerald-200 border-emerald-400/30",
+          dot: "bg-emerald-400",
         };
     }
   };
@@ -161,7 +163,10 @@ export const ProfileSettingsPage: React.FC = () => {
                 className="w-full h-full object-contain filter drop-shadow-md"
               />
             </div>
-            <div className="absolute -bottom-1.5 -right-1.5 p-1 rounded-full bg-emerald-500 text-white shadow-md border-2 border-[#0a192f]" title="Akun Aktif">
+            <div
+              className="absolute -bottom-1.5 -right-1.5 p-1 rounded-full bg-emerald-500 text-white shadow-md border-2 border-[#0a192f]"
+              title="Akun Aktif"
+            >
               <CheckCircle2 className="w-4 h-4" />
             </div>
           </div>
@@ -169,8 +174,12 @@ export const ProfileSettingsPage: React.FC = () => {
           {/* User & Institution Info */}
           <div className="flex-1 text-center sm:text-left space-y-2">
             <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
-              <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border backdrop-blur-sm ${roleBadge.bg}`}>
-                <span className={`w-1.5 h-1.5 rounded-full ${roleBadge.dot} animate-pulse`} />
+              <span
+                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border backdrop-blur-sm ${roleBadge.bg}`}
+              >
+                <span
+                  className={`w-1.5 h-1.5 rounded-full ${roleBadge.dot} animate-pulse`}
+                />
                 {roleBadge.label}
               </span>
               <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs bg-white/10 border border-white/15 text-blue-200">
@@ -180,13 +189,13 @@ export const ProfileSettingsPage: React.FC = () => {
             </div>
 
             <h1 className="text-2xl sm:text-3xl font-extrabold text-white font-display tracking-tight">
-              {profile?.nama || 'Pengguna SIP-KP'}
+              {profile?.nama || "Pengguna SIP-KP"}
             </h1>
 
             <div className="flex flex-wrap items-center justify-center sm:justify-start gap-y-1 gap-x-4 text-xs text-blue-100/90 font-medium">
               <span className="flex items-center gap-1.5 font-mono">
                 <Lock className="w-3.5 h-3.5 text-blue-300" />
-                {profile?.nomor_induk || '-'}
+                {profile?.nomor_induk || "-"}
               </span>
               <span>•</span>
               <span className="flex items-center gap-1.5">
@@ -210,11 +219,11 @@ export const ProfileSettingsPage: React.FC = () => {
       {/* ─── TAB NAVIGATION ──────────────────────────────────────────────── */}
       <div className="flex items-center gap-2 border-b border-slate-200 pb-1 overflow-x-auto">
         <button
-          onClick={() => setActiveTab('info')}
+          onClick={() => setActiveTab("info")}
           className={`flex items-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-semibold rounded-xl transition-all cursor-pointer ${
-            activeTab === 'info'
-              ? 'bg-blue-600 text-white shadow-md shadow-blue-600/20'
-              : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+            activeTab === "info"
+              ? "bg-blue-600 text-white shadow-md shadow-blue-600/20"
+              : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
           }`}
         >
           <User className="w-4 h-4" />
@@ -222,11 +231,11 @@ export const ProfileSettingsPage: React.FC = () => {
         </button>
 
         <button
-          onClick={() => setActiveTab('security')}
+          onClick={() => setActiveTab("security")}
           className={`flex items-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-semibold rounded-xl transition-all cursor-pointer ${
-            activeTab === 'security'
-              ? 'bg-blue-600 text-white shadow-md shadow-blue-600/20'
-              : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+            activeTab === "security"
+              ? "bg-blue-600 text-white shadow-md shadow-blue-600/20"
+              : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
           }`}
         >
           <KeyRound className="w-4 h-4" />
@@ -234,11 +243,11 @@ export const ProfileSettingsPage: React.FC = () => {
         </button>
 
         <button
-          onClick={() => setActiveTab('academic')}
+          onClick={() => setActiveTab("academic")}
           className={`flex items-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-semibold rounded-xl transition-all cursor-pointer ${
-            activeTab === 'academic'
-              ? 'bg-blue-600 text-white shadow-md shadow-blue-600/20'
-              : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+            activeTab === "academic"
+              ? "bg-blue-600 text-white shadow-md shadow-blue-600/20"
+              : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
           }`}
         >
           <School className="w-4 h-4" />
@@ -247,14 +256,15 @@ export const ProfileSettingsPage: React.FC = () => {
       </div>
 
       {/* ─── TAB 1: INFORMASI PRIBADI ────────────────────────────────────── */}
-      {activeTab === 'info' && (
+      {activeTab === "info" && (
         <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-8 space-y-6">
           <div>
             <h2 className="text-base sm:text-lg font-bold text-slate-900 font-display">
               Informasi Data Diri
             </h2>
             <p className="text-xs sm:text-sm text-slate-500">
-              Perbarui nama tampilan dan email resmi yang terhubung dengan akun akademik Anda.
+              Perbarui nama tampilan dan email resmi yang terhubung dengan akun
+              akademik Anda.
             </p>
           </div>
 
@@ -263,7 +273,13 @@ export const ProfileSettingsPage: React.FC = () => {
               {/* Nomor Induk (Read Only) */}
               <div className="space-y-1.5">
                 <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider">
-                  Nomor Induk ({role === 'mahasiswa' ? 'NIM' : role === 'dosen' ? 'NIDN' : 'ID Staf'})
+                  Nomor Induk (
+                  {role === "mahasiswa"
+                    ? "NIM"
+                    : role === "dosen"
+                      ? "NIDN"
+                      : "ID Staf"}
+                  )
                 </label>
                 <div className="relative">
                   <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
@@ -272,12 +288,13 @@ export const ProfileSettingsPage: React.FC = () => {
                   <input
                     type="text"
                     disabled
-                    value={profile?.nomor_induk || ''}
+                    value={profile?.nomor_induk || ""}
                     className="w-full pl-10 pr-4 py-2.5 bg-slate-100 border border-slate-200 rounded-xl text-slate-600 text-sm font-mono cursor-not-allowed select-none"
                   />
                 </div>
                 <p className="text-[11px] text-slate-400">
-                  Nomor Induk bersifat permanen. Hubungi Biro Akademik FT untuk koreksi data.
+                  Nomor Induk bersifat permanen. Hubungi Biro Akademik FT untuk
+                  koreksi data.
                 </p>
               </div>
 
@@ -341,7 +358,8 @@ export const ProfileSettingsPage: React.FC = () => {
                   />
                 </div>
                 <p className="text-[11px] text-slate-400">
-                  Digunakan untuk menerima notifikasi pengalihan kuliah dan pengumuman prodi.
+                  Digunakan untuk menerima notifikasi pengalihan kuliah dan
+                  pengumuman prodi.
                 </p>
               </div>
             </div>
@@ -370,14 +388,15 @@ export const ProfileSettingsPage: React.FC = () => {
       )}
 
       {/* ─── TAB 2: KEAMANAN & KATA SANDI ────────────────────────────────── */}
-      {activeTab === 'security' && (
+      {activeTab === "security" && (
         <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-8 space-y-6">
           <div>
             <h2 className="text-base sm:text-lg font-bold text-slate-900 font-display">
               Perbarui Kata Sandi Akun
             </h2>
             <p className="text-xs sm:text-sm text-slate-500">
-              Gunakan kata sandi yang kuat dengan kombinasi huruf, angka, dan karakter khusus.
+              Gunakan kata sandi yang kuat dengan kombinasi huruf, angka, dan
+              karakter khusus.
             </p>
           </div>
 
@@ -392,7 +411,7 @@ export const ProfileSettingsPage: React.FC = () => {
                   <KeyRound className="w-4 h-4" />
                 </div>
                 <input
-                  type={showNewPassword ? 'text' : 'password'}
+                  type={showNewPassword ? "text" : "password"}
                   required
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
@@ -404,7 +423,11 @@ export const ProfileSettingsPage: React.FC = () => {
                   onClick={() => setShowNewPassword(!showNewPassword)}
                   className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-600 cursor-pointer"
                 >
-                  {showNewPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  {showNewPassword ? (
+                    <EyeOff className="w-4 h-4" />
+                  ) : (
+                    <Eye className="w-4 h-4" />
+                  )}
                 </button>
               </div>
             </div>
@@ -412,14 +435,15 @@ export const ProfileSettingsPage: React.FC = () => {
             {/* Konfirmasi Kata Sandi */}
             <div className="space-y-1.5">
               <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider">
-                Konfirmasi Kata Sandi Baru <span className="text-red-500">*</span>
+                Konfirmasi Kata Sandi Baru{" "}
+                <span className="text-red-500">*</span>
               </label>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
                   <Lock className="w-4 h-4" />
                 </div>
                 <input
-                  type={showConfirmPassword ? 'text' : 'password'}
+                  type={showConfirmPassword ? "text" : "password"}
                   required
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
@@ -431,7 +455,11 @@ export const ProfileSettingsPage: React.FC = () => {
                   onClick={() => setShowConfirmPassword(!showConfirmPassword)}
                   className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-600 cursor-pointer"
                 >
-                  {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  {showConfirmPassword ? (
+                    <EyeOff className="w-4 h-4" />
+                  ) : (
+                    <Eye className="w-4 h-4" />
+                  )}
                 </button>
               </div>
             </div>
@@ -443,10 +471,24 @@ export const ProfileSettingsPage: React.FC = () => {
                 Ketentuan Keamanan Sandi:
               </div>
               <ul className="list-disc list-inside space-y-0.5 text-slate-500 pl-1">
-                <li className={newPassword.length >= 8 ? 'text-emerald-600 font-medium' : ''}>
+                <li
+                  className={
+                    newPassword.length >= 8
+                      ? "text-emerald-600 font-medium"
+                      : ""
+                  }
+                >
                   Panjang minimal 8 karakter
                 </li>
-                <li className={newPassword && confirmPassword && newPassword === confirmPassword ? 'text-emerald-600 font-medium' : ''}>
+                <li
+                  className={
+                    newPassword &&
+                    confirmPassword &&
+                    newPassword === confirmPassword
+                      ? "text-emerald-600 font-medium"
+                      : ""
+                  }
+                >
                   Kata sandi baru dan konfirmasi harus cocok
                 </li>
               </ul>
@@ -476,7 +518,7 @@ export const ProfileSettingsPage: React.FC = () => {
       )}
 
       {/* ─── TAB 3: INFO AKADEMIK & INSTITUSI ─────────────────────────────── */}
-      {activeTab === 'academic' && (
+      {activeTab === "academic" && (
         <div className="space-y-6">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
             {/* Kartu Institusi */}
@@ -486,12 +528,17 @@ export const ProfileSettingsPage: React.FC = () => {
                   <School className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-slate-900">Perguruan Tinggi</h3>
-                  <p className="text-xs text-slate-500">Universitas Nurul Jadid (UNUJA)</p>
+                  <h3 className="text-sm font-bold text-slate-900">
+                    Perguruan Tinggi
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    Universitas Nurul Jadid (UNUJA)
+                  </p>
                 </div>
               </div>
               <p className="text-xs text-slate-600 leading-relaxed">
-                Pondok Pesantren Nurul Jadid, Karanganyar, Kec. Paiton, Kabupaten Probolinggo, Jawa Timur 67291.
+                Pondok Pesantren Nurul Jadid, Karanganyar, Kec. Paiton,
+                Kabupaten Probolinggo, Jawa Timur 67291.
               </p>
             </div>
 
@@ -502,12 +549,15 @@ export const ProfileSettingsPage: React.FC = () => {
                   <GraduationCap className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-slate-900">Fakultas & Program Studi</h3>
+                  <h3 className="text-sm font-bold text-slate-900">
+                    Fakultas & Program Studi
+                  </h3>
                   <p className="text-xs text-slate-500">Fakultas Teknik (FT)</p>
                 </div>
               </div>
               <p className="text-xs text-slate-600 leading-relaxed">
-                Program Studi S1 Teknik Informatika — Terakreditasi Baik Sekali oleh LAM INFOKOM.
+                Program Studi S1 Teknik Informatika — Terakreditasi Baik Sekali
+                oleh LAM INFOKOM.
               </p>
             </div>
 
@@ -518,12 +568,17 @@ export const ProfileSettingsPage: React.FC = () => {
                   <Calendar className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-slate-900">Semester Aktif</h3>
-                  <p className="text-xs text-slate-500">Kalender Akademik Resmi</p>
+                  <h3 className="text-sm font-bold text-slate-900">
+                    Semester Aktif
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    Kalender Akademik Resmi
+                  </p>
                 </div>
               </div>
               <p className="text-xs text-slate-600 leading-relaxed font-semibold">
-                Semester Ganjil 2026/2027 (Periode Perkuliahan Reguler & Pengganti).
+                Semester Ganjil 2026/2027 (Periode Perkuliahan Reguler &
+                Pengganti).
               </p>
             </div>
 
@@ -534,14 +589,21 @@ export const ProfileSettingsPage: React.FC = () => {
                   <ShieldCheck className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-slate-900">Hak Akses Sistem</h3>
-                  <p className="text-xs text-slate-500">Sesuai Peran: {roleBadge.label}</p>
+                  <h3 className="text-sm font-bold text-slate-900">
+                    Hak Akses Sistem
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    Sesuai Peran: {roleBadge.label}
+                  </p>
                 </div>
               </div>
               <p className="text-xs text-slate-600 leading-relaxed">
-                {role === 'admin_prodi' && 'Akses penuh verifikasi pengalihan jadwal, manajemen data master, monitoring heatmap titik sumbat, dan audit log prodi.'}
-                {role === 'dosen' && 'Pengajuan pengalihan jadwal kuliah, rekomendasi slot bebas bentrok, kunci sementara 24 jam, dan monitoring kelas ampu.'}
-                {role === 'mahasiswa' && 'Melihat kalender jadwal kuliah reguler dan pengalihan pengganti, notifikasi perubahan jadwal, dan presensi.'}
+                {role === "admin_prodi" &&
+                  "Akses penuh verifikasi pengalihan jadwal, manajemen data master, monitoring heatmap titik sumbat, dan audit log prodi."}
+                {role === "dosen" &&
+                  "Pengajuan pengalihan jadwal kuliah, rekomendasi slot bebas bentrok, kunci sementara 24 jam, dan monitoring kelas ampu."}
+                {role === "mahasiswa" &&
+                  "Melihat kalender jadwal kuliah reguler dan pengalihan pengganti, notifikasi perubahan jadwal, dan presensi."}
               </p>
             </div>
           </div>
