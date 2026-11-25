@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useAuth } from '../auth/AuthProvider';
 import { useToast } from '../../components/ui/Toast';
 import { supabase } from '../../lib/supabase';
@@ -40,13 +40,13 @@ export const ProfileSettingsPage: React.FC = () => {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [savingPassword, setSavingPassword] = useState(false);
 
-  // Sync state if profile changes
-  useEffect(() => {
-    if (profile) {
-      setNama(profile.nama || '');
-      setEmail(profile.email || '');
-    }
-  }, [profile]);
+  // Sync state saat profile berhasil dimuat atau diperbarui (tanpa cascading render effect)
+  const [prevProfileId, setPrevProfileId] = useState(profile?.id);
+  if (profile && profile.id !== prevProfileId) {
+    setPrevProfileId(profile.id);
+    setNama(profile.nama || '');
+    setEmail(profile.email || '');
+  }
 
   // Handler Update Profil (Nama & Email)
   const handleUpdateProfile = async (e: React.FormEvent) => {

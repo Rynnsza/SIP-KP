@@ -12,6 +12,7 @@ export interface ToastItem {
 
 interface ToastContextValue {
   toast: (options: Omit<ToastItem, 'id'>) => void;
+  showToast: (options: Omit<ToastItem, 'id'>) => void;
 }
 
 const ToastContext = createContext<ToastContextValue | null>(null);
@@ -46,7 +47,7 @@ export const ToastProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   );
 
   return (
-    <ToastContext.Provider value={{ toast }}>
+    <ToastContext.Provider value={{ toast, showToast: toast }}>
       {children}
       {/* Toast container overlay */}
       <div className="fixed top-5 right-5 z-50 flex flex-col gap-2.5 max-w-sm w-full pointer-events-none">
