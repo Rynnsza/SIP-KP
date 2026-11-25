@@ -357,7 +357,7 @@ begin
      set status = p_keputusan,
          diverifikasi_oleh = auth.uid(),
          catatan_prodi = coalesce(p_catatan, catatan_prodi),
-         locked_until = null, -- Lock dilepas / permanen
+         locked_until = null::timestamptz, -- Lock dilepas / permanen (tipe timestamptz)
          updated_at = now()
    where id = p_id;
 
@@ -411,3 +411,4 @@ grant execute on function public.putuskan_pengalihan to authenticated;
 
 -- Verifikasi status
 select 'Fungsi cek_konflik dan putuskan_pengalihan Sukses Diperbarui!' as status;
+

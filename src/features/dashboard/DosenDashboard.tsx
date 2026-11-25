@@ -1,12 +1,12 @@
-import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { useAuth } from '../auth/AuthProvider';
-import { supabase } from '../../lib/supabase';
-import type { PengalihanJadwal, Kelas } from '../../types/database';
-import { StatusBadge } from '../../components/ui/StatusBadge';
-import { LockCountdown } from '../../components/ui/LockCountdown';
-import { Skeleton } from '../../components/ui/LoadingSkeleton';
-import { formatTanggal, formatRentangJam } from '../../lib/waktu';
+import React, { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
+import { useAuth } from "../auth/AuthProvider";
+import { supabase } from "../../lib/supabase";
+import type { PengalihanJadwal, Kelas } from "../../types/database";
+import { StatusBadge } from "../../components/ui/StatusBadge";
+import { LockCountdown } from "../../components/ui/LockCountdown";
+import { Skeleton } from "../../components/ui/LoadingSkeleton";
+import { formatTanggal, formatRentangJam } from "../../lib/waktu";
 import {
   FilePlus,
   Clock,
@@ -16,7 +16,7 @@ import {
   ArrowRight,
   Calendar,
   Building,
-} from 'lucide-react';
+} from "lucide-react";
 
 export const DosenDashboard: React.FC = () => {
   const navigate = useNavigate();
@@ -25,7 +25,9 @@ export const DosenDashboard: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [stats, setStats] = useState({ menunggu: 0, disetujui: 0, ditolak: 0 });
   const [kelasList, setKelasList] = useState<Kelas[]>([]);
-  const [recentPengalihan, setRecentPengalihan] = useState<PengalihanJadwal[]>([]);
+  const [recentPengalihan, setRecentPengalihan] = useState<PengalihanJadwal[]>(
+    [],
+  );
 
   useEffect(() => {
     const userId = profile?.id || user?.id;
@@ -40,33 +42,37 @@ export const DosenDashboard: React.FC = () => {
 
         // 1. Ambil kelas yang diampu
         const { data: kelasData } = await supabase
-          .from('kelas')
-          .select('*, mata_kuliah(*)')
-          .eq('dosen_id', userId);
+          .from("kelas")
+          .select("*, mata_kuliah(*)")
+          .eq("dosen_id", userId);
 
         setKelasList((kelasData as Kelas[]) || []);
 
         // 2. Ambil riwayat pengalihan dosen ini
         const { data: pengalihanData } = await supabase
-          .from('pengalihan_jadwal')
-          .select('*, kelas(*, mata_kuliah(*)), ruangan(*)')
-          .eq('dibuat_oleh', userId)
-          .order('created_at', { ascending: false })
+          .from("pengalihan_jadwal")
+          .select("*, kelas(*, mata_kuliah(*)), ruangan(*)")
+          .eq("dibuat_oleh", userId)
+          .order("created_at", { ascending: false })
           .limit(5);
 
         const pengalihanItems = (pengalihanData as PengalihanJadwal[]) || [];
         setRecentPengalihan(pengalihanItems);
 
         // 3. Hitung statistik
-        const menunggu = pengalihanItems.filter((p) => p.status === 'menunggu').length;
-        const disetujui = pengalihanItems.filter((p) => p.status === 'disetujui').length;
+        const menunggu = pengalihanItems.filter(
+          (p) => p.status === "menunggu",
+        ).length;
+        const disetujui = pengalihanItems.filter(
+          (p) => p.status === "disetujui",
+        ).length;
         const ditolak = pengalihanItems.filter(
-          (p) => p.status === 'ditolak' || p.status === 'kedaluwarsa'
+          (p) => p.status === "ditolak" || p.status === "kedaluwarsa",
         ).length;
 
         setStats({ menunggu, disetujui, ditolak });
       } catch (err) {
-        console.error('Error loading dosen dashboard:', err);
+        console.error("Error loading dosen dashboard:", err);
       } finally {
         setLoading(false);
       }
@@ -101,12 +107,13 @@ export const DosenDashboard: React.FC = () => {
             Selamat Datang, {profile?.nama}
           </h1>
           <p className="text-xs sm:text-sm text-blue-100 max-w-xl">
-            Kelola pengalihan jadwal perkuliahan Anda dengan deteksi otomatis irisan waktu bebas bentrok 3 arah.
+            Kelola pengalihan jadwal perkuliahan Anda dengan deteksi otomatis
+            irisan waktu bebas bentrok 3 arah.
           </p>
         </div>
 
         <button
-          onClick={() => navigate('/dosen/ajukan')}
+          onClick={() => navigate("/dosen/ajukan")}
           className="px-5 py-3.5 bg-white text-blue-900 font-bold text-xs sm:text-sm rounded-xl shadow-lg hover:bg-blue-50 transition-all flex items-center justify-center gap-2.5 shrink-0 cursor-pointer"
         >
           <FilePlus className="w-5 h-5 text-blue-700" />
@@ -125,7 +132,9 @@ export const DosenDashboard: React.FC = () => {
             <div className="text-2xl font-bold font-display text-amber-600">
               {stats.menunggu}
             </div>
-            <p className="text-[11px] text-slate-400">Terkunci 24 jam sementara</p>
+            <p className="text-[11px] text-slate-400">
+              Terkunci 24 jam sementara
+            </p>
           </div>
           <div className="p-3 bg-amber-50 text-amber-600 rounded-xl">
             <Clock className="w-6 h-6" />
@@ -141,7 +150,9 @@ export const DosenDashboard: React.FC = () => {
             <div className="text-2xl font-bold font-display text-emerald-600">
               {stats.disetujui}
             </div>
-            <p className="text-[11px] text-slate-400">Muncul di kalender mahasiswa</p>
+            <p className="text-[11px] text-slate-400">
+              Muncul di kalender mahasiswa
+            </p>
           </div>
           <div className="p-3 bg-emerald-50 text-emerald-600 rounded-xl">
             <CheckCircle className="w-6 h-6" />
@@ -157,7 +168,9 @@ export const DosenDashboard: React.FC = () => {
             <div className="text-2xl font-bold font-display text-slate-700">
               {stats.ditolak}
             </div>
-            <p className="text-[11px] text-slate-400">Ruangan telah dilepas otomatis</p>
+            <p className="text-[11px] text-slate-400">
+              Ruangan telah dilepas otomatis
+            </p>
           </div>
           <div className="p-3 bg-slate-100 text-slate-600 rounded-xl">
             <AlertCircle className="w-6 h-6" />
@@ -175,7 +188,7 @@ export const DosenDashboard: React.FC = () => {
               <span>Pengajuan Kuliah Pengganti Terbaru</span>
             </h2>
             <button
-              onClick={() => navigate('/dosen/pengajuan')}
+              onClick={() => navigate("/dosen/pengajuan")}
               className="text-xs text-blue-700 hover:text-blue-900 font-semibold flex items-center gap-1 cursor-pointer"
             >
               <span>Lihat Semua</span>
@@ -197,7 +210,7 @@ export const DosenDashboard: React.FC = () => {
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
                     <div>
                       <span className="font-bold text-slate-900 text-sm">
-                        {p.kelas?.mata_kuliah?.nama_mk || 'Mata Kuliah'}
+                        {p.kelas?.mata_kuliah?.nama_mk || "Mata Kuliah"}
                       </span>
                       <span className="text-xs text-slate-500 ml-2 font-mono">
                         Kelas {p.kelas?.nama_kelas}
@@ -205,7 +218,7 @@ export const DosenDashboard: React.FC = () => {
                     </div>
                     <div className="flex items-center gap-2">
                       <StatusBadge status={p.status} />
-                      {p.status === 'menunggu' && (
+                      {p.status === "menunggu" && (
                         <LockCountdown lockedUntil={p.locked_until} />
                       )}
                     </div>
@@ -215,25 +228,34 @@ export const DosenDashboard: React.FC = () => {
                     <div className="flex items-center gap-2">
                       <Calendar className="w-4 h-4 text-slate-400" />
                       <span>
-                        Jadwal Baru: <strong>{formatTanggal(p.tanggal_pengganti)}</strong>
+                        Jadwal Baru:{" "}
+                        <strong>{formatTanggal(p.tanggal_pengganti)}</strong>
                       </span>
                     </div>
                     <div className="flex items-center gap-2">
                       <Clock className="w-4 h-4 text-slate-400" />
                       <span>
-                        Pukul: <strong>{formatRentangJam(p.jam_mulai, p.jam_selesai)}</strong>
+                        Pukul:{" "}
+                        <strong>
+                          {formatRentangJam(p.jam_mulai, p.jam_selesai)}
+                        </strong>
                       </span>
                     </div>
                     <div className="flex items-center gap-2">
                       <Building className="w-4 h-4 text-slate-400" />
                       <span>
-                        Ruang:{' '}
+                        Ruang:{" "}
                         <strong>
-                          {p.moda === 'daring' ? 'Kuliah Daring (Online)' : p.ruangan?.kode_ruangan || '-'}
+                          {p.moda === "daring"
+                            ? "Kuliah Daring (Online)"
+                            : p.ruangan?.kode_ruangan || "-"}
                         </strong>
                       </span>
                     </div>
-                    <div className="text-slate-500 italic truncate" title={p.alasan}>
+                    <div
+                      className="text-slate-500 italic truncate"
+                      title={p.alasan}
+                    >
                       Alasan: &ldquo;{p.alasan}&rdquo;
                     </div>
                   </div>
@@ -257,7 +279,10 @@ export const DosenDashboard: React.FC = () => {
               </div>
             ) : (
               kelasList.map((k) => (
-                <div key={k.id} className="p-4 hover:bg-slate-50 transition-colors space-y-1">
+                <div
+                  key={k.id}
+                  className="p-4 hover:bg-slate-50 transition-colors space-y-1"
+                >
                   <div className="flex items-center justify-between">
                     <span className="font-bold text-xs text-slate-900">
                       {k.mata_kuliah?.nama_mk}
@@ -267,8 +292,12 @@ export const DosenDashboard: React.FC = () => {
                     </span>
                   </div>
                   <div className="flex items-center justify-between text-[11px] text-slate-500">
-                    <span>{k.mata_kuliah?.kode_mk} • {k.mata_kuliah?.sks} SKS</span>
-                    <span>{k.semester} {k.tahun_ajaran}</span>
+                    <span>
+                      {k.mata_kuliah?.kode_mk} • {k.mata_kuliah?.sks} SKS
+                    </span>
+                    <span>
+                      {k.semester} {k.tahun_ajaran}
+                    </span>
                   </div>
                 </div>
               ))
@@ -279,4 +308,3 @@ export const DosenDashboard: React.FC = () => {
     </div>
   );
 };
-

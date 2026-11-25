@@ -1,27 +1,27 @@
-import React, { useState } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
-import { useAuth } from './AuthProvider';
-import unujaLogo from '../../assets/UNUJA.png';
-import { 
-  BadgeCheck, 
-  Lock, 
-  Eye, 
-  EyeOff, 
-  ArrowRight, 
-  Building2, 
-  AlertCircle, 
-  CheckCircle2, 
+import React, { useState } from "react";
+import { useNavigate, useLocation } from "react-router-dom";
+import { useAuth } from "./AuthProvider";
+import unujaLogo from "../../assets/UNUJA.png";
+import {
+  BadgeCheck,
+  Lock,
+  Eye,
+  EyeOff,
+  ArrowRight,
+  Building2,
+  AlertCircle,
+  CheckCircle2,
   CalendarCheck,
-  Loader2
-} from 'lucide-react';
+  Loader2,
+} from "lucide-react";
 
 export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { masuk } = useAuth();
 
-  const [nomorInduk, setNomorInduk] = useState('2321400173');
-  const [password, setPassword] = useState('secret1234');
+  const [nomorInduk, setNomorInduk] = useState("2321400173");
+  const [password, setPassword] = useState("secret1234");
   const [showPassword, setShowPassword] = useState(false);
   const [ingatSaya, setIngatSaya] = useState(true);
   const [loading, setLoading] = useState(false);
@@ -32,7 +32,7 @@ export const LoginPage: React.FC = () => {
     setErrorMessage(null);
 
     if (!nomorInduk.trim() || !password) {
-      setErrorMessage('Nomor Induk dan kata sandi wajib diisi');
+      setErrorMessage("Nomor Induk dan kata sandi wajib diisi");
       return;
     }
 
@@ -45,10 +45,12 @@ export const LoginPage: React.FC = () => {
       }
 
       // Berhasil login -> arahkan ke dashboard atau previous location
-      const from = (location.state as { from?: { pathname: string } })?.from?.pathname || '/dashboard';
+      const from =
+        (location.state as { from?: { pathname: string } })?.from?.pathname ||
+        "/dashboard";
       navigate(from, { replace: true });
     } catch {
-      setErrorMessage('Terjadi kesalahan sistem. Silakan coba kembali.');
+      setErrorMessage("Terjadi kesalahan sistem. Silakan coba kembali.");
     } finally {
       setLoading(false);
     }
@@ -61,7 +63,7 @@ export const LoginPage: React.FC = () => {
         {/* Ambient Lighting Blobs */}
         <div className="ambient-blob -right-24 -top-24 w-96 h-96 bg-blue-500/20" />
         <div className="ambient-blob -left-20 bottom-12 w-80 h-80 bg-indigo-500/20" />
-        
+
         {/* Subtle Precision Engineering Grid Pattern */}
         <div className="absolute inset-0 grid-overlay pointer-events-none" />
 
@@ -81,7 +83,9 @@ export const LoginPage: React.FC = () => {
                 Universitas Nurul Jadid (UNUJA)
               </span>
               <span className="text-sm sm:text-base font-semibold text-white tracking-tight font-display">
-                Fakultas Teknik <span className="text-blue-300 font-normal">•</span> Teknik Informatika
+                Fakultas Teknik{" "}
+                <span className="text-blue-300 font-normal">•</span> Teknik
+                Informatika
               </span>
             </div>
           </div>
@@ -96,7 +100,9 @@ export const LoginPage: React.FC = () => {
               Sistem Informasi Penjadwalan & Pengalihan Kuliah Pengganti
             </h1>
             <p className="text-sm sm:text-base text-blue-100/90 leading-relaxed font-normal">
-              Solusi otomatisasi deteksi irisan waktu bebas bentrok untuk Dosen, Mahasiswa, dan Program Studi Teknik Informatika secara presisi dan terpusat.
+              Solusi otomatisasi deteksi irisan waktu bebas bentrok untuk Dosen,
+              Mahasiswa, dan Program Studi Teknik Informatika secara presisi dan
+              terpusat.
             </p>
           </div>
 
@@ -161,19 +167,25 @@ export const LoginPage: React.FC = () => {
             {/* Micro Analytics Strip */}
             <div className="grid grid-cols-3 gap-2 pt-2 border-t border-white/10 text-center">
               <div className="bg-white/5 py-2 px-1 rounded-lg">
-                <div className="font-mono text-sm sm:text-base font-bold text-blue-300">99.4%</div>
+                <div className="font-mono text-sm sm:text-base font-bold text-blue-300">
+                  99.4%
+                </div>
                 <div className="text-[10px] text-blue-200/80 uppercase tracking-wider font-semibold">
                   Presisi Bebas Bentrok
                 </div>
               </div>
               <div className="bg-white/5 py-2 px-1 rounded-lg">
-                <div className="font-mono text-sm sm:text-base font-bold text-white">0</div>
+                <div className="font-mono text-sm sm:text-base font-bold text-white">
+                  0
+                </div>
                 <div className="text-[10px] text-blue-200/80 uppercase tracking-wider font-semibold">
                   Irisan Bentrok
                 </div>
               </div>
               <div className="bg-white/5 py-2 px-1 rounded-lg">
-                <div className="font-mono text-sm sm:text-base font-bold text-blue-300">100%</div>
+                <div className="font-mono text-sm sm:text-base font-bold text-blue-300">
+                  100%
+                </div>
                 <div className="text-[10px] text-blue-200/80 uppercase tracking-wider font-semibold">
                   Validasi Ruang & Dosen
                 </div>
@@ -203,7 +215,9 @@ export const LoginPage: React.FC = () => {
               <div className="text-xs font-bold text-slate-800 uppercase tracking-wider">
                 Universitas Nurul Jadid
               </div>
-              <div className="text-xs text-slate-500">Fakultas Teknik • Teknik Informatika</div>
+              <div className="text-xs text-slate-500">
+                Fakultas Teknik • Teknik Informatika
+              </div>
             </div>
           </div>
 
@@ -235,7 +249,9 @@ export const LoginPage: React.FC = () => {
             <div className="flex items-start gap-3 p-3.5 rounded-xl bg-red-50 border border-red-200/80 text-red-700 text-xs transition-all shadow-sm">
               <AlertCircle className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
               <div className="leading-relaxed">
-                <span className="font-semibold block mb-0.5">Autentikasi Gagal</span>
+                <span className="font-semibold block mb-0.5">
+                  Autentikasi Gagal
+                </span>
                 {errorMessage}
               </div>
             </div>
@@ -249,7 +265,8 @@ export const LoginPage: React.FC = () => {
                 className="block text-xs font-semibold text-slate-700 uppercase tracking-wider"
                 htmlFor="identity-input"
               >
-                Nomor Induk (NIM / NIDN / NIP) <span className="text-red-500">*</span>
+                Nomor Induk (NIM / NIDN / NIP){" "}
+                <span className="text-red-500">*</span>
               </label>
               <div className="relative rounded-xl shadow-sm">
                 <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
@@ -262,7 +279,7 @@ export const LoginPage: React.FC = () => {
                   required
                   value={nomorInduk}
                   onChange={(e) => setNomorInduk(e.target.value)}
-                  placeholder="Contoh: 2321400173 atau NIDN"
+                  placeholder=""
                   className="block w-full pl-11 pr-4 py-2.5 bg-white border border-slate-300 rounded-xl text-slate-900 text-sm placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 transition-all"
                 />
               </div>
@@ -283,18 +300,22 @@ export const LoginPage: React.FC = () => {
                 <input
                   id="password-input"
                   name="password"
-                  type={showPassword ? 'text' : 'password'}
+                  type={showPassword ? "text" : "password"}
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
+                  placeholder=""
                   className="block w-full pl-11 pr-11 py-2.5 bg-white border border-slate-300 rounded-xl text-slate-900 text-sm placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 transition-all"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
                   className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-700 transition-colors cursor-pointer"
-                  title={showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
+                  title={
+                    showPassword
+                      ? "Sembunyikan kata sandi"
+                      : "Tampilkan kata sandi"
+                  }
                 >
                   {showPassword ? (
                     <EyeOff className="w-5 h-5 text-slate-500" />
@@ -314,13 +335,17 @@ export const LoginPage: React.FC = () => {
                   onChange={(e) => setIngatSaya(e.target.checked)}
                   className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500/30 accent-blue-600 cursor-pointer"
                 />
-                <span className="text-xs text-slate-600 font-medium">Ingat saya</span>
+                <span className="text-xs text-slate-600 font-medium">
+                  Ingat saya
+                </span>
               </label>
               <a
                 href="#forgot"
                 onClick={(e) => {
                   e.preventDefault();
-                  alert('Silakan hubungi Biro Akademik FT untuk reset kata sandi akun Anda.');
+                  alert(
+                    "Silakan hubungi Biro Akademik FT untuk reset kata sandi akun Anda.",
+                  );
                 }}
                 className="text-xs text-blue-700 hover:text-blue-900 font-semibold transition-colors hover:underline"
               >
@@ -370,17 +395,19 @@ export const LoginPage: React.FC = () => {
           {/* Academic Support Assistance */}
           <div className="pt-4 border-t border-slate-200 text-center">
             <p className="text-xs text-slate-500 leading-relaxed">
-              Kendala akses akun?{' '}
+              Kendala akses akun?{" "}
               <a
                 href="#helpdesk"
                 onClick={(e) => {
                   e.preventDefault();
-                  alert('Biro Akademik FT: ft@unuja.ac.id | WhatsApp ICT: 0812-3456-7890');
+                  alert(
+                    "Biro Akademik FT: ft@unuja.ac.id | WhatsApp ICT: 0812-3456-7890",
+                  );
                 }}
                 className="text-blue-700 font-semibold hover:underline"
               >
                 Hubungi Helpdesk ICT UNUJA
-              </a>{' '}
+              </a>{" "}
               atau Biro Akademik FT.
             </p>
           </div>
@@ -389,4 +416,3 @@ export const LoginPage: React.FC = () => {
     </div>
   );
 };
-

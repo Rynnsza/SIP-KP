@@ -39,12 +39,13 @@ comment on function public.buat_notifikasi is
 -- 1. cek_konflik — memeriksa konflik jadwal multi-dimensi
 -- --------------------------------------------------------------------------
 create or replace function public.cek_konflik(
-  p_kelas_id    uuid,
-  p_tanggal     date,
-  p_jam_mulai   time,
-  p_jam_selesai  time,
-  p_moda        moda_kuliah,
-  p_ruangan_id  uuid default null
+  p_kelas_id                  uuid,
+  p_tanggal                   date,
+  p_jam_mulai                 time,
+  p_jam_selesai               time,
+  p_moda                      moda_kuliah,
+  p_ruangan_id                uuid default null,
+  p_kecualikan_pengalihan_id  uuid default null
 )
 returns jsonb
 language plpgsql
@@ -244,6 +245,7 @@ begin
       join public.kelas k on k.id = pj.kelas_id
       join public.mata_kuliah mk on mk.id = k.mata_kuliah_id
       where pj.ruangan_id = p_ruangan_id
+        and (p_kecualikan_pengalihan_id is null or pj.id <> p_kecualikan_pengalihan_id)
         and pj.tanggal_pengganti = p_tanggal
         and pj.moda = 'luring'
         and pj.status in ('menunggu', 'disetujui')
@@ -749,7 +751,8 @@ begin
       v_pengalihan.jam_mulai,
       v_pengalihan.jam_selesai,
       v_pengalihan.moda,
-      v_pengalihan.ruangan_id
+      v_pengalihan.ruangan_id,
+      p_id -- Exclude pengalihan ini dari cek bentrok
     );
 
     if not (v_cek->>'tersedia')::boolean then
@@ -766,11 +769,8 @@ begin
      set status = p_keputusan,
          diverifikasi_oleh = auth.uid(),
          catatan_prodi = coalesce(p_catatan, catatan_prodi),
-         -- Jika disetujui: lock permanen (NULL). Jika ditolak: lepas lock.
-         locked_until = case
-           when p_keputusan = 'disetujui' then null
-           when p_keputusan = 'ditolak' then null
-         end,
+         -- Jika disetujui: lock permanen (NULL). Jika ditolak: lepas lock (NULL).
+         locked_until = null::timestamptz,
          updated_at = now()
    where id = p_id;
 
