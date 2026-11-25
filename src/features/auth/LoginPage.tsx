@@ -88,7 +88,7 @@ export const LoginPage: React.FC = () => {
           {/* Main Brand Middle Content */}
           <div className="relative z-10 my-2 md:my-8 space-y-3 md:space-y-4">
             {/* UNUJA Emblem Logo */}
-            <div className="w-13 h-13 sm:w-14 sm:h-14 md:w-16 md:h-16 rounded-2xl bg-white/10 p-2 flex items-center justify-center border border-white/20 shadow-lg backdrop-blur-md">
+            <div className="w-12 h-12 md:w-14 md:h-14 rounded-2xl bg-white/10 p-2 flex items-center justify-center border border-white/20 shadow-md backdrop-blur-md shrink-0">
               <img
                 src={unujaLogo}
                 alt="Logo Universitas Nurul Jadid"
@@ -136,8 +136,8 @@ export const LoginPage: React.FC = () => {
           <div className="space-y-5 sm:space-y-6">
             {/* Mobile Header: Blue squircle with Graduation Cap icon */}
             <div className="md:hidden text-center pt-1">
-              <div className="w-13 h-13 rounded-2xl bg-gradient-to-tr from-blue-700 via-blue-600 to-indigo-600 text-white shadow-lg shadow-blue-600/30 flex items-center justify-center mx-auto mb-2.5">
-                <GraduationCap className="w-7 h-7 text-white" />
+              <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-blue-700 via-blue-600 to-indigo-600 text-white shadow-lg shadow-blue-600/30 flex items-center justify-center mx-auto mb-2.5">
+                <GraduationCap className="w-6 h-6 text-white" />
               </div>
               <h2 className="text-xl font-bold font-display text-slate-900 tracking-tight">
                 Portal Akademik
