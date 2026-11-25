@@ -14,6 +14,10 @@
 -- pada `cek_konflik`, dan meneruskan `p_id` saat `putuskan_pengalihan` berjalan.
 -- ============================================================================
 
+-- 0. Hapus versi lama agar tidak terjadi ambiguitas / duplicate overload (Error 42725)
+drop function if exists public.cek_konflik(uuid, date, time, time, moda_kuliah, uuid);
+drop function if exists public.cek_konflik(uuid, date, time, time, moda_kuliah, uuid, uuid);
+
 -- 1. Perbarui fungsi cek_konflik dengan parameter p_kecualikan_pengalihan_id
 create or replace function public.cek_konflik(
   p_kelas_id                  uuid,
@@ -405,9 +409,9 @@ begin
 end;
 $$;
 
--- Izin Eksekusi
-grant execute on function public.cek_konflik to authenticated, anon;
-grant execute on function public.putuskan_pengalihan to authenticated;
+-- Izin Eksekusi dengan signature parameter yang spesifik
+grant execute on function public.cek_konflik(uuid, date, time, time, moda_kuliah, uuid, uuid) to authenticated, anon;
+grant execute on function public.putuskan_pengalihan(uuid, status_pengalihan, text) to authenticated;
 
 -- Verifikasi status
 select 'Fungsi cek_konflik dan putuskan_pengalihan Sukses Diperbarui!' as status;
