@@ -1,3 +1,5 @@
+/* oxlint-disable react/only-export-components */
+/* eslint-disable react-refresh/only-export-components */
 import React, { createContext, useContext, useState, useCallback, type ReactNode } from 'react';
 import { CheckCircle2, AlertCircle, AlertTriangle, Info, X } from 'lucide-react';
 
@@ -10,9 +12,14 @@ export interface ToastItem {
   variant?: ToastVariant;
 }
 
+export type ToastFn = {
+  (options: Omit<ToastItem, 'id'>): void;
+  (variantOrTitle: ToastVariant | string, descriptionOrMessage?: string, variant?: ToastVariant): void;
+};
+
 interface ToastContextValue {
-  toast: (options: Omit<ToastItem, 'id'>) => void;
-  showToast: (options: Omit<ToastItem, 'id'>) => void;
+  toast: ToastFn;
+  showToast: ToastFn;
 }
 
 const ToastContext = createContext<ToastContextValue | null>(null);
@@ -32,8 +39,42 @@ export const ToastProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
-  const toast = useCallback(
-    ({ title, description, variant = 'default' }: Omit<ToastItem, 'id'>) => {
+  const toast: ToastFn = useCallback(
+    (
+      arg1: Omit<ToastItem, 'id'> | ToastVariant | string,
+      arg2?: string,
+      arg3?: ToastVariant
+    ) => {
+      let title = 'Pemberitahuan';
+      let description: string | undefined;
+      let variant: ToastVariant = 'default';
+
+      if (typeof arg1 === 'object' && arg1 !== null) {
+        title = arg1.title;
+        description = arg1.description;
+        variant = arg1.variant || 'default';
+      } else if (
+        arg1 === 'success' ||
+        arg1 === 'error' ||
+        arg1 === 'warning' ||
+        arg1 === 'default'
+      ) {
+        variant = arg1 as ToastVariant;
+        title =
+          variant === 'success'
+            ? 'Berhasil'
+            : variant === 'error'
+            ? 'Gagal'
+            : variant === 'warning'
+            ? 'Peringatan'
+            : 'Pemberitahuan';
+        description = arg2;
+      } else {
+        title = String(arg1);
+        description = arg2;
+        variant = arg3 || 'default';
+      }
+
       const id = Math.random().toString(36).substring(2, 9);
       const newToast: ToastItem = { id, title, description, variant };
 
@@ -90,4 +131,3 @@ export const ToastProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     </ToastContext.Provider>
   );
 };
-
