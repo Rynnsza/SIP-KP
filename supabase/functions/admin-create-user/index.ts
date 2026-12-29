@@ -69,8 +69,8 @@ serve(async (req) => {
       user_metadata: { nama, role },
     });
 
-    if (createErr) {
-      return new Response(JSON.stringify({ error: createErr.message }), {
+    if (createErr || !newUser.user) {
+      return new Response(JSON.stringify({ error: createErr?.message ?? 'Gagal membuat akun pengguna' }), {
         status: 400,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });

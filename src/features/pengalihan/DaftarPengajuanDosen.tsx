@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthProvider';
 import { supabase } from '../../lib/supabase';
@@ -8,7 +8,8 @@ import { LockCountdown } from '../../components/ui/LockCountdown';
 import { DataTable, type Column } from '../../components/ui/DataTable';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { useToast } from '../../components/ui/Toast';
-import { formatTanggal, formatRentangJam } from '../../lib/waktu';
+import { formatTanggal, formatTanggalPendek, formatRentangJam, bisaDibatalkanDosen } from '../../lib/waktu';
+import { kirimNotifikasiTelegram } from '../../lib/telegram';
 import {
   FilePlus,
   Ban,
@@ -29,14 +30,14 @@ export const DaftarPengajuanDosen: React.FC = () => {
   const [cancelReason, setCancelReason] = useState('');
   const [cancelling, setCancelling] = useState(false);
 
-  const fetchPengalihan = async () => {
-    const userId = profile?.id || user?.id;
+  const userId = profile?.id || user?.id;
+
+  const fetchPengalihan = useCallback(async () => {
     if (!userId) return;
     try {
-      setLoading(true);
       const { data, error } = await supabase
         .from('pengalihan_jadwal')
-        .select('*, kelas(*, mata_kuliah(*)), ruangan(*)')
+        .select('*, kelas(*, mata_kuliah(*)), ruangan(*), sesi_pengalihan(*, ruangan(*), peserta_sesi_alternatif(mahasiswa_id)), pengalihan_tanpa_sesi(mahasiswa_id, penyelesaian)')
         .eq('dibuat_oleh', userId)
         .order('created_at', { ascending: false });
 
@@ -48,19 +49,43 @@ export const DaftarPengajuanDosen: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [userId]);
 
   useEffect(() => {
-    fetchPengalihan();
-  }, [profile?.id, user?.id]);
+    if (!userId) return;
+    let isMounted = true;
+    const run = async () => {
+      try {
+        const { data, error } = await supabase
+          .from('pengalihan_jadwal')
+          .select('*, kelas(*, mata_kuliah(*)), ruangan(*), sesi_pengalihan(*, ruangan(*), peserta_sesi_alternatif(mahasiswa_id)), pengalihan_tanpa_sesi(mahasiswa_id, penyelesaian)')
+          .eq('dibuat_oleh', userId)
+          .order('created_at', { ascending: false });
+
+        if (isMounted && !error && data) {
+          setPengalihanList(data as PengalihanJadwal[]);
+        }
+      } catch (err) {
+        console.error('Error fetching pengalihan:', err);
+      } finally {
+        if (isMounted) setLoading(false);
+      }
+    };
+    run();
+    return () => {
+      isMounted = false;
+    };
+  }, [userId]);
 
   const handleCancelSubmit = async () => {
     if (!selectedToCancel) return;
+    const alasanBatal = cancelReason.trim() || 'Dibatalkan oleh dosen pengampu';
+    const sebelumnyaDisetujui = selectedToCancel.status === 'disetujui';
     try {
       setCancelling(true);
       const { data, error } = await supabase.rpc('batalkan_pengalihan', {
         p_id: selectedToCancel.id,
-        p_alasan: cancelReason || 'Dibatalkan oleh dosen pengampu',
+        p_alasan: alasanBatal,
       });
 
       if (error || !data?.ok) {
@@ -72,9 +97,15 @@ export const DaftarPengajuanDosen: React.FC = () => {
         return;
       }
 
+      if (sebelumnyaDisetujui) {
+        void kirimNotifikasiTelegram(selectedToCancel.id, 'dibatalkan', alasanBatal);
+      }
+
       toast({
-        title: 'Pengajuan Dibatalkan',
-        description: 'Kunci ruangan telah dilepas secara seketika.',
+        title: data?.dibatalkan_hari_h ? 'Kuliah Pengganti Hari H Dibatalkan' : 'Pengajuan Dibatalkan',
+        description: sebelumnyaDisetujui
+          ? 'Kunci ruangan dilepas, notifikasi pembatalan dikirim ke mahasiswa, dan Anda dapat mengajukan jadwal pengganti baru untuk tanggal yang sama.'
+          : 'Kunci ruangan telah dilepas secara seketika.',
         variant: 'success',
       });
 
@@ -108,9 +139,13 @@ export const DaftarPengajuanDosen: React.FC = () => {
           <span className="font-bold text-slate-900 block text-xs">
             {item.kelas?.mata_kuliah?.nama_mk || '-'}
           </span>
-          <span className="text-[11px] text-slate-500 font-mono">
-            {item.kelas?.mata_kuliah?.kode_mk} • Kelas {item.kelas?.nama_kelas}
-          </span>
+          <div className="flex items-center gap-1.5 mt-0.5 text-[11px] font-mono">
+            <span className="text-slate-500">{item.kelas?.mata_kuliah?.kode_mk}</span>
+            <span>•</span>
+            <span className="px-2 py-0.5 rounded bg-blue-50 text-blue-700 font-bold border border-blue-200">
+              Kelas {item.kelas?.nama_kelas}
+            </span>
+          </div>
         </div>
       ),
     },
@@ -128,16 +163,46 @@ export const DaftarPengajuanDosen: React.FC = () => {
       key: 'jadwal_pengganti',
       header: 'Jadwal Pengganti Baru',
       sortable: true,
-      render: (item) => (
-        <div className="space-y-0.5">
-          <span className="font-bold text-blue-900 block text-xs">
-            {formatTanggal(item.tanggal_pengganti)}
-          </span>
-          <span className="text-[11px] font-mono text-slate-600 block">
-            {formatRentangJam(item.jam_mulai, item.jam_selesai)}
-          </span>
-        </div>
-      ),
+      render: (item) => {
+        const altSesi = (item.sesi_pengalihan || [])
+          .filter((s) => s.jenis === 'alternatif')
+          .sort((a, b) => a.kelompok_ke - b.kelompok_ke);
+        const tanpaSesiCount = (item.pengalihan_tanpa_sesi || []).length;
+
+        return (
+          <div className="space-y-1">
+            <div className="space-y-0.5">
+              <span className="font-bold text-blue-900 block text-xs">
+                {formatTanggal(item.tanggal_pengganti)}
+              </span>
+              <span className="text-[11px] font-mono text-slate-600 block">
+                {formatRentangJam(item.jam_mulai, item.jam_selesai)}
+              </span>
+            </div>
+
+            {altSesi.length > 0 && (
+              <div className="pt-1 border-t border-slate-100 space-y-0.5 text-[10px] text-slate-600">
+                {altSesi.map((alt) => (
+                  <div key={alt.id} className="leading-snug">
+                    <span className="font-semibold text-amber-800">
+                      Sesi Alt #{alt.kelompok_ke}:
+                    </span>{' '}
+                    {formatTanggalPendek(alt.tanggal)} ({formatRentangJam(alt.jam_mulai, alt.jam_selesai)}) •{' '}
+                    {alt.moda === 'daring' ? 'Daring/Online' : alt.ruangan?.kode_ruangan || '-'} (
+                    {alt.peserta_sesi_alternatif?.length ?? 0} mhs)
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {tanpaSesiCount > 0 && (
+              <div className="text-[10px] font-semibold text-amber-700">
+                {tanpaSesiCount} mhs belum terakomodasi (menunggu Prodi)
+              </div>
+            )}
+          </div>
+        );
+      },
     },
     {
       key: 'ruangan',
@@ -145,11 +210,22 @@ export const DaftarPengajuanDosen: React.FC = () => {
       render: (item) => (
         <span className="text-xs font-medium text-slate-800">
           {item.moda === 'daring' ? (
-            <span className="px-2 py-0.5 rounded bg-purple-50 text-purple-700 font-bold text-[10px]">
-              Daring
+            <span className="px-2.5 py-1 rounded-lg bg-purple-100 text-purple-800 font-bold text-[11px] border border-purple-200 inline-flex items-center gap-1">
+              🌐 Daring/Online
             </span>
           ) : (
-            item.ruangan?.kode_ruangan || '-'
+            <div>
+              <span className="font-bold block text-slate-900">
+                {item.ruangan?.kode_ruangan || '-'}
+              </span>
+              <span className="text-[10px] text-slate-500 font-medium">
+                ({item.ruangan?.kode_ruangan?.includes('Lab. Pemrograman')
+                  ? 'Laboratorium Komputer'
+                  : item.ruangan?.jenis === 'lab' || item.ruangan?.kode_ruangan?.includes('Lab.')
+                  ? 'Laboratorium'
+                  : 'Ruang Kuliah Teori'})
+              </span>
+            </div>
           )}
         </span>
       ),
@@ -174,7 +250,7 @@ export const DaftarPengajuanDosen: React.FC = () => {
         const canCancel =
           item.status === 'menunggu' ||
           (item.status === 'disetujui' &&
-            new Date(item.tanggal_pengganti) > new Date());
+            bisaDibatalkanDosen(item.tanggal_pengganti, item.jam_selesai));
 
         return (
           <div className="flex items-center justify-end gap-2">
@@ -252,14 +328,30 @@ export const DaftarPengajuanDosen: React.FC = () => {
       {cancelModalOpen && selectedToCancel && (
         <ConfirmDialog
           open={cancelModalOpen}
-          onClose={() => setCancelModalOpen(false)}
+          onClose={() => {
+            setCancelModalOpen(false);
+            setCancelReason('');
+          }}
           onConfirm={handleCancelSubmit}
           title="Batalkan Pengajuan Kuliah Pengganti?"
-          description={`Apakah Anda yakin ingin membatalkan pengalihan jadwal untuk mata kuliah ${selectedToCancel.kelas?.mata_kuliah?.nama_mk}? Ruangan yang telah dikunci akan segera dilepas dan dapat dipesan oleh dosen lain.`}
+          description={`Apakah Anda yakin ingin membatalkan pengalihan jadwal untuk mata kuliah ${selectedToCancel.kelas?.mata_kuliah?.nama_mk}? Ruangan yang telah dikunci akan segera dilepas${selectedToCancel.status === 'disetujui' ? ', seluruh mahasiswa kelas diberi notifikasi,' : ''} dan Anda dapat mengajukan jadwal pengganti baru untuk tanggal yang sama.`}
           confirmLabel="Ya, Batalkan Pengajuan"
           variant="danger"
           loading={cancelling}
-        />
+        >
+          <div className="space-y-1">
+            <label className="block text-[11px] font-semibold text-slate-700 uppercase">
+              Alasan Pembatalan (Opsional, dikirim ke mahasiswa)
+            </label>
+            <textarea
+              rows={2}
+              value={cancelReason}
+              onChange={(e) => setCancelReason(e.target.value)}
+              placeholder="Contoh: Berhalangan mendadak pada Hari H, jadwal pengganti akan diajukan ulang..."
+              className="w-full p-2 bg-white border border-slate-300 rounded-lg text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-500"
+            />
+          </div>
+        </ConfirmDialog>
       )}
     </div>
   );

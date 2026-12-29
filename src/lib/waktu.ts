@@ -33,6 +33,9 @@ export const NAMA_HARI_PENDEK: Record<number, string> = {
   7: 'Min',
 };
 
+/** Hari perkuliahan aktif UNUJA (Sabtu, Minggu, Senin, Selasa, Rabu) */
+export const HARI_KULIAH_AKTIF: number[] = [6, 7, 1, 2, 3];
+
 // ─── Formatting ─────────────────────────────────────────
 
 /** Format date as "Senin, 16 Nov 2026" */
@@ -116,13 +119,13 @@ export function getHariISO(date: Date): number {
   return getISODay(date);
 }
 
-/** Get next N weekdays from a date */
+/** Get next N active UNUJA academic days (Sabtu-Rabu) from a date */
 export function getHariKerjaBerikutnya(from: Date, count: number): Date[] {
   const days: Date[] = [];
   let current = addDays(from, 1);
   while (days.length < count) {
     const iso = getISODay(current);
-    if (iso <= 6) { // Senin-Sabtu
+    if (HARI_KULIAH_AKTIF.includes(iso)) { // Sabtu-Rabu (aktif UNUJA)
       days.push(current);
     }
     current = addDays(current, 1);
@@ -153,5 +156,16 @@ export function formatSisaWaktu(lockedUntil: string): string {
 export function kunciMasihAktif(lockedUntil: string | null): boolean {
   if (!lockedUntil) return false;
   return new Date(lockedUntil) > new Date();
+}
+
+/**
+ * Cek apakah pengajuan disetujui masih boleh dibatalkan dosen (termasuk Hari H
+ * selama waktu sesi belum berakhir dalam zona waktu WIB / Asia/Jakarta).
+ */
+export function bisaDibatalkanDosen(tanggal: string, jamSelesai: string): boolean {
+  const jam = jamSelesai.slice(0, 5);
+  const sesiEnd = new Date(`${tanggal}T${jam}:00+07:00`);
+  if (Number.isNaN(sesiEnd.getTime())) return false;
+  return sesiEnd.getTime() > Date.now();
 }
 

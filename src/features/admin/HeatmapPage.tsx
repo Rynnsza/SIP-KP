@@ -15,8 +15,8 @@ export const HeatmapPage: React.FC = () => {
 
   // Jam 07:00 s.d. 16:00
   const hours = [7, 8, 9, 10, 11, 12, 13, 14, 15, 16];
-  // Hari 1 (Senin) s.d. 6 (Sabtu)
-  const days = [1, 2, 3, 4, 5, 6];
+  // Hari perkuliahan aktif UNUJA: Sabtu (6), Minggu (7), Senin (1), Selasa (2), Rabu (3)
+  const days = [6, 7, 1, 2, 3];
 
   useEffect(() => {
     const fetchHeatmap = async () => {

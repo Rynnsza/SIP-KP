@@ -40,7 +40,24 @@ export const MahasiswaDashboard: React.FC = () => {
         });
 
         if (!error && data) {
-          setJadwalMingguIni(data as JadwalSayaItem[]);
+          const normalized = ((data as Record<string, unknown>[]) || []).map((s, idx) => ({
+            id: String(s.id || s.sesi_id || s.pengalihan_id || s.jadwal_id || `${s.tanggal}-${s.kelas_id}-${idx}`),
+            jenis: (s.jenis || (s.tipe === 'pengganti' ? 'pengganti' : s.tipe === 'dialihkan' ? 'dialihkan' : 'reguler')) as JadwalSayaItem['jenis'],
+            jenis_sesi: s.jenis_sesi as JadwalSayaItem['jenis_sesi'],
+            kelompok_ke: typeof s.kelompok_ke === 'number' ? s.kelompok_ke : undefined,
+            tanggal: String(s.tanggal),
+            hari: new Date(String(s.tanggal)).getDay() || 7,
+            jam_mulai: String(s.jam_mulai),
+            jam_selesai: String(s.jam_selesai),
+            mata_kuliah: String(s.mata_kuliah || s.nama_mk || ''),
+            kode_mk: String(s.kode_mk || ''),
+            nama_kelas: String(s.nama_kelas || ''),
+            ruangan: (s.ruangan || s.kode_ruangan || null) as string | null,
+            moda: (s.moda || 'luring') as JadwalSayaItem['moda'],
+            status: s.status as JadwalSayaItem['status'],
+            menggantikan_tanggal: s.tanggal_asli ? String(s.tanggal_asli) : undefined,
+          })) as JadwalSayaItem[];
+          setJadwalMingguIni(normalized.filter((j) => j.jenis !== 'dialihkan'));
         }
       } catch (err) {
         console.error('Error loading mahasiswa dashboard:', err);
@@ -95,7 +112,12 @@ export const MahasiswaDashboard: React.FC = () => {
                 className="bg-white p-4 rounded-xl border border-amber-200/80 shadow-sm space-y-2 text-xs"
               >
                 <div className="flex justify-between items-center">
-                  <span className="font-bold text-slate-900">{item.mata_kuliah}</span>
+                  <span className="font-bold text-slate-900">
+                    {item.mata_kuliah}
+                    {item.jenis_sesi === 'alternatif' && item.kelompok_ke
+                      ? ` (Sesi Alternatif #${item.kelompok_ke})`
+                      : ''}
+                  </span>
                   <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-semibold text-[10px]">
                     Kuliah Pengganti
                   </span>
@@ -159,6 +181,9 @@ export const MahasiswaDashboard: React.FC = () => {
                     <div>
                       <h3 className="font-bold text-sm text-slate-900 leading-snug">
                         {sesi.mata_kuliah}
+                        {isPengganti && sesi.jenis_sesi === 'alternatif' && sesi.kelompok_ke
+                          ? ` (Sesi Alternatif #${sesi.kelompok_ke})`
+                          : ''}
                       </h3>
                       <span className="text-[11px] text-slate-500 font-mono">
                         {sesi.kode_mk} • Kelas {sesi.nama_kelas}

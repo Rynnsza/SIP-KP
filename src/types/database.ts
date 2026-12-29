@@ -7,6 +7,8 @@
 export type UserRole = "admin_prodi" | "dosen" | "mahasiswa";
 export type JenisRuangan = "teori" | "lab";
 export type ModaKuliah = "luring" | "daring";
+export type JenisSesi = "utama" | "alternatif";
+export type PenyelesaianTanpaSesi = "dispensasi" | "daring" | "sesi_manual";
 export type StatusPengalihan =
   "menunggu" | "disetujui" | "ditolak" | "dibatalkan" | "kedaluwarsa";
 
@@ -25,6 +27,9 @@ export interface MataKuliah {
   id: string;
   kode_mk: string;
   nama_mk: string;
+  kategori?: string;
+  akademik?: string;
+  semester?: string;
   sks: number;
   created_at: string;
 }
@@ -45,6 +50,7 @@ export interface Kelas {
   nama_kelas: string;
   tahun_ajaran: string;
   semester: string;
+  telegram_chat_id?: string | null;
   created_at: string;
   // Joined fields
   mata_kuliah?: MataKuliah;
@@ -99,6 +105,39 @@ export interface PengalihanJadwal {
   ruangan?: Ruangan;
   pembuat?: Profile;
   verifikator?: Profile;
+  sesi_pengalihan?: SesiPengalihan[];
+  pengalihan_tanpa_sesi?: PengalihanTanpaSesi[];
+}
+
+export interface AlasanBentrokItem {
+  nama_mk: string;
+  rentang: string;
+}
+
+export interface SesiPengalihan {
+  id: string;
+  pengalihan_id: string;
+  jenis: JenisSesi;
+  kelompok_ke: number;
+  dosen_id: string;
+  ruangan_id: string | null;
+  moda: ModaKuliah;
+  tanggal: string;
+  jam_mulai: string;
+  jam_selesai: string;
+  aktif: boolean;
+  created_at: string;
+  ruangan?: Ruangan;
+  peserta_sesi_alternatif?: { mahasiswa_id: string }[];
+}
+
+export interface PengalihanTanpaSesi {
+  pengalihan_id: string;
+  mahasiswa_id: string;
+  alasan_bentrok: AlasanBentrokItem[];
+  penyelesaian: PenyelesaianTanpaSesi | null;
+  diputuskan_oleh: string | null;
+  mahasiswa?: Profile;
 }
 
 export interface BlokirRuangan {
@@ -136,15 +175,24 @@ export interface AuditLog {
 
 // ─── RPC Return Types ───────────────────────────────────
 export interface KonflikItem {
-  jenis: "dosen" | "mahasiswa" | "ruangan" | "kapasitas";
+  jenis: "dosen" | "mahasiswa" | "ruangan" | "kapasitas" | "validasi" | "duplikat" | "belum_terakomodasi";
   pihak: string;
   rentang: string;
   jumlah: number;
 }
 
+export interface MahasiswaBentrokItem {
+  mahasiswa_id: string;
+  nama: string;
+  alasan: AlasanBentrokItem[];
+}
+
 export interface HasilCekKonflik {
   tersedia: boolean;
   konflik: KonflikItem[];
+  mahasiswa_bentrok?: MahasiswaBentrokItem[];
+  jumlah_bentrok?: number;
+  total_peserta?: number;
 }
 
 export interface SlotAlternatif {
@@ -154,6 +202,35 @@ export interface SlotAlternatif {
   ruangan_id: string | null;
   ruangan_kode?: string;
   moda: ModaKuliah;
+  jumlah_bentrok?: number;
+  total_peserta?: number;
+}
+
+export interface RencanaSesiAlternatifItem {
+  kelompok_ke: number;
+  tanggal: string;
+  jam_mulai: string;
+  jam_selesai: string;
+  ruangan_id: string | null;
+  ruangan_kode?: string | null;
+  moda: ModaKuliah;
+  jumlah: number;
+  mahasiswa_ids: string[];
+}
+
+export interface OpsiDaringAlternatifItem {
+  tanggal: string;
+  jam_mulai: string;
+  jam_selesai: string;
+  moda: "daring";
+  jumlah: number;
+}
+
+export interface HasilRencanaSesiAlternatif {
+  mahasiswa_bentrok: MahasiswaBentrokItem[];
+  rencana: RencanaSesiAlternatifItem[];
+  belum_terakomodasi: MahasiswaBentrokItem[];
+  opsi_daring?: OpsiDaringAlternatifItem[];
 }
 
 export interface HasilSlotAlternatif {
@@ -164,17 +241,22 @@ export interface HasilAjukanPengalihan {
   ok: boolean;
   id?: string;
   locked_until?: string;
+  sesi_alternatif_count?: number;
+  belum_terakomodasi_count?: number;
   konflik?: KonflikItem[];
 }
 
 export interface HasilPutusanPengalihan {
   ok: boolean;
+  pesan?: string;
   konflik?: KonflikItem[];
 }
 
 export interface JadwalSayaItem {
   id: string;
-  jenis: "reguler" | "pengganti";
+  jenis: "reguler" | "pengganti" | "dialihkan";
+  jenis_sesi?: JenisSesi;
+  kelompok_ke?: number;
   tanggal: string;
   hari: number;
   jam_mulai: string;

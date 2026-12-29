@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { NavLink, Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../features/auth/AuthProvider';
-import { supabase } from '../lib/supabase';
 import unujaLogo from '../assets/UNUJA.png';
+import { NotificationDropdown } from './NotificationDropdown';
 import {
   LayoutDashboard,
   Calendar,
@@ -12,13 +12,21 @@ import {
   Database,
   Flame,
   FileText,
-  Bell,
   LogOut,
   Menu,
   X,
   ChevronRight,
   UserCog,
+  type LucideIcon,
 } from 'lucide-react';
+
+interface NavItem {
+  label: string;
+  path: string;
+  icon: LucideIcon;
+  roles: string[];
+  badge?: number | string;
+}
 
 export const AppShell: React.FC = () => {
   const { profile, role, keluar } = useAuth();
@@ -26,50 +34,11 @@ export const AppShell: React.FC = () => {
   const location = useLocation();
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [unreadCount, setUnreadCount] = useState<number>(0);
 
   // Close mobile drawer on route change
   useEffect(() => {
     setMobileMenuOpen(false);
   }, [location.pathname]);
-
-  // Fetch unread notifications count
-  useEffect(() => {
-    if (!profile?.id) return;
-
-    const fetchUnread = async () => {
-      const { count } = await supabase
-        .from('notifikasi')
-        .select('*', { count: 'exact', head: true })
-        .eq('user_id', profile.id)
-        .eq('dibaca', false);
-
-      setUnreadCount(count || 0);
-    };
-
-    fetchUnread();
-
-    // Setup realtime subscription for notifications
-    const channel = supabase
-      .channel('notifikasi-realtime')
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'notifikasi',
-          filter: `user_id=eq.${profile.id}`,
-        },
-        () => {
-          fetchUnread();
-        }
-      )
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  }, [profile?.id]);
 
   const handleLogout = async () => {
     await keluar();
@@ -77,7 +46,7 @@ export const AppShell: React.FC = () => {
   };
 
   // Menu items configured by role
-  const navItems = [
+  const navItems: NavItem[] = [
     {
       label: 'Dasbor Utama',
       path: '/dashboard',
@@ -127,14 +96,6 @@ export const AppShell: React.FC = () => {
       path: '/admin/audit',
       icon: FileText,
       roles: ['admin_prodi'],
-    },
-    // Universal Notifications
-    {
-      label: 'Notifikasi',
-      path: '/notifikasi',
-      icon: Bell,
-      roles: ['mahasiswa', 'dosen', 'admin_prodi'],
-      badge: unreadCount > 0 ? unreadCount : undefined,
     },
     // Pengaturan Profil
     {
@@ -259,16 +220,8 @@ export const AppShell: React.FC = () => {
             <UserCog className="w-5 h-5" />
           </button>
 
-          {/* Notification Quick Link */}
-          <button
-            onClick={() => navigate('/notifikasi')}
-            className="relative p-2 rounded-lg bg-white/5 text-slate-300 hover:text-white"
-          >
-            <Bell className="w-5 h-5" />
-            {unreadCount > 0 && (
-              <span className="absolute top-1 right-1 w-2.5 h-2.5 bg-amber-500 rounded-full" />
-            )}
-          </button>
+          {/* Notification Alert Dropdown Mobile */}
+          <NotificationDropdown theme="dark" />
 
           <button
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
@@ -395,19 +348,8 @@ export const AppShell: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-4">
-            {/* Notification Bell */}
-            <button
-              onClick={() => navigate('/notifikasi')}
-              className="relative p-2 rounded-xl text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer"
-              title="Notifikasi"
-            >
-              <Bell className="w-5 h-5" />
-              {unreadCount > 0 && (
-                <span className="absolute top-1.5 right-1.5 min-w-[18px] h-[18px] flex items-center justify-center text-[10px] font-extrabold bg-red-600 text-white rounded-full px-1 shadow-sm">
-                  {unreadCount}
-                </span>
-              )}
-            </button>
+            {/* Notification Alert Dropdown Desktop */}
+            <NotificationDropdown theme="light" />
 
             {/* User Pill Button to Profile */}
             <button

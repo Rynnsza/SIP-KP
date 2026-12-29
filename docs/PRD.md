@@ -25,7 +25,7 @@ Kuliah pengganti (*make-up class*) di Prodi Teknik Informatika UNUJA masih dikoo
 | ID | Tujuan | Indikator keberhasilan |
 |---|---|---|
 | G1 | Menggantikan koordinasi manual dengan alur pengajuan → validasi otomatis → verifikasi Prodi dalam satu sistem web | Satu pengajuan selesai end-to-end (dosen → engine → admin → mahasiswa) tanpa chat luar sistem |
-| G2 | Menjamin jadwal pengganti **bebas bentrok tiga arah** (dosen, seluruh mahasiswa termasuk yang mengulang, ruangan) dengan jeda mobilitas 15 menit | 0 bentrok lolos pada seluruh kasus uji batas dan uji konkurensi |
+| G2 | Menjamin jadwal pengganti **tidak ada dosen dan ruangan ganda; setiap mahasiswa bentrok mendapat sesi alternatif (maks. 2 kelompok) atau keputusan penyelesaian Prodi** dengan jeda mobilitas 15 menit | 0 dosen/ruangan ganda lolos pada seluruh kasus uji batas, uji paket sesi alternatif, dan uji konkurensi |
 | G3 | Mencegah perebutan ruangan lewat *Temporary Lock* 24 jam dengan auto-release | 0 *double-booking* pada uji 50 permintaan paralel ke slot yang sama |
 | G4 | Memberi jalan keluar saat jadwal buntu: rekomendasi slot, lintas hari, opsi daring, *heatmap* titik sumbat, override Prodi | Setiap penolakan bentrok disertai ≥ 1 rekomendasi atau jalur fallback |
 | G5 | Mengamankan data akademik dengan RLS dan hak akses per peran | 100% kasus uji negatif RLS lolos (akses lintas peran ditolak) |
@@ -105,31 +105,30 @@ Prioritas memakai MoSCoW. Kolom *Skenario* merujuk ke skenario S-xx pada bagian 
 - Satu kelas hanya boleh punya satu pengajuan aktif (`menunggu`/`disetujui`) per `tanggal_asli`.
 
 **FR-04 Deteksi konflik**
-- Rumus bentrok: `(A.mulai − Δt < B.selesai) ∧ (A.selesai + Δt > B.mulai)` dengan Δt = 15 menit.
-- Tiga dimensi diperiksa: dosen (jadwal reguler dan pengalihan aktif), seluruh peserta kelas (jadwal reguler kelas lain dan pengalihan aktif), ruangan (jadwal reguler, pengalihan aktif, blokir ruangan, kapasitas).
-- Hasil memuat daftar konflik per dimensi (jenis, pihak terdampak, rentang waktu).
+- Rumus bentrok: `(A.mulai − Δt < B.selesai) ∧ (A.selesai + Δt > B.mulai)` dengan Δt = 15 menit (pertidaksamaan tegas).
+- Dosen (`jadwal_reguler` dan `sesi_pengalihan` aktif) serta ruangan (`jadwal_reguler`, `sesi_pengalihan` aktif, `blokir_ruangan`, kapasitas terhadap peserta sesi utama) menjadi **penolak keras**.
+- Dimensi mahasiswa (`jadwal_reguler` kelas lain dan `sesi_pengalihan` aktif kelas lain) tidak menolak pengajuan, melainkan mengembalikan daftar `mahasiswa_bentrok` dan `jumlah_bentrok` agar dialihkan ke sesi alternatif.
 - Batas: jeda tepat 15 menit **tidak** bentrok; jeda 14 menit bentrok (Lampiran C).
-- Moda daring melewati pemeriksaan ruangan dan kapasitas, tetapi tetap memeriksa dosen dan mahasiswa.
+- Moda daring melewati pemeriksaan ruangan dan kapasitas, tetapi tetap memeriksa dosen dan mengidentifikasi mahasiswa bentrok.
 
-**FR-05 Smart Slot Finder**
-- Himpunan slot bebas `F = U \ (S_D ∪ S_M ∪ S_R)` dengan U = 07:00–17:00 dan buffer pada ketiga himpunan sibuk.
-- Mengembalikan paling banyak 10 slot per hari, diurutkan terdekat dari jam usulan; bila hari usulan kosong, perluas ke T+1 sampai T+3 (hari kerja dulu, lalu akhir pekan).
-- Bila tidak ada slot luring sama sekali, tawarkan moda daring.
+**FR-05 Smart Slot Finder & Planner Sesi Alternatif**
+- Rekomendasi slot utama (`cari_slot_alternatif`) pada rentang 07:00–17:00 WIB memprioritaskan hari kuliah aktif Prodi TI UNUJA (**Sabtu–Rabu**, Kamis–Jumat libur pesantren sebagai *fallback*) dan mengurutkan kandidat berdasarkan **`jumlah_bentrok` mahasiswa paling sedikit**.
+- `rencanakan_sesi_alternatif` (heuristik *greedy set cover*, horizon 7 hari, `Gmax = 2` kelompok) otomatis mengelompokkan `mahasiswa_bentrok` ke maksimal 2 sesi alternatif berdurasi dan bermateri sama tanpa melanggar jarak 15 menit dosen maupun kapasitas ruang; sisa mahasiswa ditandai di `pengalihan_tanpa_sesi` dengan saran opsi daring bila tersedia.
 
 **FR-06 Temporary Lock**
 - Saat pengajuan lolos validasi: `status = menunggu`, `locked_until = now() + 24 jam`.
-- Slot ruangan tidak dapat diajukan pengguna lain selama kunci berlaku (ditegakkan constraint basis data, bukan hanya UI).
-- Pengajuan `menunggu` yang melewati `locked_until` otomatis menjadi `kedaluwarsa` dan ruangan bebas (maksimal tertunda 1 menit).
-- Keputusan Admin (setujui/tolak) atau pembatalan Dosen melepas kunci seketika; `disetujui` mengunci slot permanen.
+- Penguncian berlaku atas **seluruh paket sesi** (sesi utama + seluruh sesi alternatif) melalui transaksi atomik dengan `SELECT ... FOR UPDATE` berurutan menurut `id` ruangan dan constraint `ex_sesi_ruangan` & `ex_sesi_dosen`.
+- Pengajuan `menunggu` yang melewati `locked_until` otomatis menjadi `kedaluwarsa`; trigger `sinkron_aktif_sesi` menonaktifkan seluruh sesi paket sehingga semua ruangan bebas lagi (maksimal tertunda 1 menit).
+- Keputusan Admin (setujui/tolak) atau pembatalan Dosen melepas/mempermanenkan kunci paket seketika.
 
 **FR-07 Verifikasi**
 - Antrean pengajuan `menunggu` diurutkan dari `locked_until` terdekat, dengan penanda sisa waktu.
-- Admin melihat detail, hasil validasi ulang, riwayat pengalihan kelas tersebut, lalu menyetujui atau menolak (alasan wajib saat menolak).
-- Persetujuan memvalidasi ulang konflik; bila ada konflik baru, persetujuan ditolak dengan pesan jelas.
+- Admin melihat detail paket (sesi utama + sesi alternatif + daftar belum terakomodasi), memvalidasi ulang seluruh sesi paket, dan **wajib menetapkan penyelesaian (`dispensasi` / `daring` / `sesi_manual`) untuk seluruh mahasiswa belum terakomodasi sebelum menyetujui** (alasan wajib saat menolak atau override).
+- Persetujuan memvalidasi ulang seluruh sesi dan jarak 15 menit antar-sesi; bila ada konflik baru, persetujuan ditolak dengan pesan jelas.
 
 **FR-08 Kalender**
 - Tampilan minggu/bulan; jadwal pengganti yang `disetujui` tampil dengan penanda khusus dan menggantikan sesi reguler pada `tanggal_asli`.
-- Mahasiswa melihat seluruh kelas yang diikuti (termasuk kelas mengulang); Dosen melihat kelas yang diampu.
+- Kalender per mahasiswa (`jadwal_saya`) menampilkan sesi sesuai penempatan: mahasiswa yang masuk sesi alternatif melihat sesi alternatifnya saja, sedangkan mahasiswa lain melihat sesi utama; Dosen melihat seluruh sesi dalam paket yang diampu.
 
 **FR-09 Notifikasi**
 - Pemicu: pengajuan dibuat (ke Admin), disetujui/ditolak (ke Dosen dan, bila disetujui, ke seluruh mahasiswa kelas), kunci hampir kedaluwarsa (ke Dosen, 3 jam sebelumnya), kedaluwarsa/dibatalkan.
@@ -155,13 +154,21 @@ Prioritas memakai MoSCoW. Kolom *Skenario* merujuk ke skenario S-xx pada bagian 
 | ID | Aturan |
 |---|---|
 | BR-01 | Buffer mobilitas antar-sesi Δt = 15 menit, berlaku untuk dosen, mahasiswa, dan ruangan |
-| BR-02 | Jam akademik U = 07:00–17:00 WIB; akhir pekan hanya muncul sebagai fallback rekomendasi |
-| BR-03 | Kapasitas valid bila `COUNT(peserta_kelas) ≤ ruangan.kapasitas`; tidak berlaku untuk moda daring |
+| BR-02 | Jam akademik U = 07:00–17:00 WIB; hari kuliah aktif TI UNUJA Sabtu–Rabu, Kamis–Jumat (libur pesantren) sebagai fallback rekomendasi |
+| BR-03 | Kapasitas valid bila `COUNT(peserta_sesi) ≤ ruangan.kapasitas`; tidak berlaku untuk moda daring |
 | BR-04 | `locked_until = now() + 24 jam`; hanya status `menunggu` yang punya kunci berbatas waktu |
 | BR-05 | Satu pengajuan aktif per kelas per `tanggal_asli` |
 | BR-06 | `tanggal_pengganti` tidak boleh di masa lalu; `tanggal_asli` harus sesuai `hari` pada jadwal reguler yang dipilih |
 | BR-07 | Dosen dapat membatalkan saat `menunggu`, atau saat `disetujui` selama `tanggal_pengganti` belum lewat |
 | BR-08 | Setiap override Admin wajib beralasan dan tercatat di `audit_log` |
+| BR-09 | Satu pengajuan = satu sesi utama + 0..Gmax sesi alternatif (default `Gmax = 2`) |
+| BR-10 | Mahasiswa terdampak adalah peserta yang bentrok dengan sesi reguler atau sesi pengalihan aktif kelas lain (buffer 15 menit) |
+| BR-11 | Setiap mahasiswa terdampak ditempatkan di tepat satu sesi alternatif per pengajuan dan tidak dihitung hadir pada sesi utama |
+| BR-12 | Sesi alternatif memakai durasi dan materi yang sama dengan sesi utama serta diampu oleh dosen yang sama |
+| BR-13 | Dosen tidak boleh mengajar dua sesi tumpang tindih dalam satu pengajuan; jarak antar-sesi dosen ≥ 15 menit |
+| BR-14 | Mahasiswa belum terakomodasi tidak memblokir pengajuan, tetapi Admin wajib memutuskan penyelesaiannya sebelum menyetujui paket |
+| BR-15 | Kunci 24 jam, persetujuan, penolakan, pembatalan, dan kedaluwarsa berlaku atas seluruh paket sekaligus |
+| BR-16 | Server selalu menghitung ulang rencana saat `ajukan_pengalihan` dan `putuskan_pengalihan`; data rencana dari klien tidak dipercaya mentah-mentah |
 
 ---
 
@@ -200,20 +207,25 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-  A([Dosen berhalangan]) --> B[Pilih kelas dan jadwal reguler yang batal]
-  B --> C[Isi tanggal, jam, moda, ruangan, alasan, lampiran]
-  C --> D{Validation Engine: cek_konflik}
-  D -- Bentrok --> E[Tampilkan konflik per dimensi]
-  E --> F[Smart Slot Finder: rekomendasi slot, lintas hari, opsi daring]
-  F --> C
-  D -- Aman --> G[Temporary Lock 24 jam, status Menunggu]
-  G --> H[Notifikasi ke Admin Prodi]
-  H --> I{Keputusan Admin Prodi}
-  I -- Setujui --> J[Status Disetujui, kunci permanen]
-  I -- Tolak --> K[Status Ditolak, kunci dilepas]
-  I -- Tidak ada aksi 24 jam --> L[Status Kedaluwarsa, kunci dilepas otomatis]
-  J --> M[Notifikasi ke Dosen dan seluruh mahasiswa kelas]
-  M --> N[Jadwal muncul di kalender personal]
+  A([Dosen berhalangan]) --> B[Pilih kelas, sesi reguler, tanggal, jam, moda, ruangan SESI UTAMA]
+  B --> C{Cek dosen & ruangan pada sesi utama}
+  C -- Bentrok --> D[Smart Slot Finder: rekomendasi slot utama urut bentrok mahasiswa terkecil]
+  D --> B
+  C -- Aman --> E[Hitung mahasiswa bentrok pada sesi utama]
+  E --> F{Ada mahasiswa bentrok?}
+  F -- Tidak --> K[Ringkasan & kirim]
+  F -- Ya --> G[Planner: cari 1..2 sesi alternatif hari aktif UNUJA Sabtu-Rabu]
+  G --> H{Semua terakomodasi?}
+  H -- Ya --> I[Tampilkan rencana sesi alternatif untuk dikonfirmasi dosen]
+  H -- Sebagian --> J[Tampilkan rencana + daftar belum terakomodasi]
+  I --> K
+  J --> K
+  K --> L[ajukan_pengalihan: kunci semua ruangan paket 24 jam, status Menunggu]
+  L --> M{Verifikasi Admin Prodi}
+  M -- Setujui (setelah selesai belum terakomodasi) --> N[Semua sesi aktif permanen, notifikasi per kelompok]
+  M -- Tolak --> O[Semua kunci paket dilepas]
+  M -- Lewat 24 jam --> P[Status Kedaluwarsa, semua kunci paket dilepas otomatis]
+  N --> Q[Kalender mahasiswa menampilkan sesi utama atau sesi alternatif sesuai penempatan]
 ```
 
 ### 3.4 Siklus status pengajuan

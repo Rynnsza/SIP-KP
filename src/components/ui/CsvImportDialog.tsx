@@ -14,6 +14,7 @@ interface CsvImportDialogProps {
   columns: ColumnDef[];
   title: string;
   templateFileName?: string;
+  sampleRows?: string[][];
 }
 
 export const CsvImportDialog: React.FC<CsvImportDialogProps> = ({
@@ -23,6 +24,7 @@ export const CsvImportDialog: React.FC<CsvImportDialogProps> = ({
   columns,
   title,
   templateFileName = 'template.csv',
+  sampleRows,
 }) => {
   const [file, setFile] = useState<File | null>(null);
   const [parsedRows, setParsedRows] = useState<Record<string, string>[]>([]);
@@ -32,23 +34,62 @@ export const CsvImportDialog: React.FC<CsvImportDialogProps> = ({
 
   if (!open) return null;
 
-  // Simple CSV parser
+  const normalizeKey = (str: string) => str.toLowerCase().replace(/[\s_\-.]/g, '');
+
+  // Robust CSV/Excel parser with auto-delimiter & header normalization
   const parseCSV = (text: string) => {
-    const lines = text.split(/\r?\n/).filter((line) => line.trim().length > 0);
+    // Strip UTF-8 BOM if present
+    const cleanText = text.replace(/^\uFEFF/, '');
+    const lines = cleanText.split(/\r?\n/).filter((line) => line.trim().length > 0);
     if (lines.length < 2) {
       setErrors(['File CSV minimal harus memiliki baris header dan 1 baris data.']);
       return;
     }
 
-    const headers = lines[0].split(',').map((h) => h.trim().replace(/^["']|["']$/g, ''));
+    // Auto-detect delimiter: comma (,), semicolon (;), or tab (\t)
+    const firstLine = lines[0];
+    const commaCount = (firstLine.match(/,/g) || []).length;
+    const semicolonCount = (firstLine.match(/;/g) || []).length;
+    const tabCount = (firstLine.match(/\t/g) || []).length;
+
+    let delimiter = ',';
+    if (semicolonCount > commaCount && semicolonCount >= tabCount) {
+      delimiter = ';';
+    } else if (tabCount > commaCount && tabCount > semicolonCount) {
+      delimiter = '\t';
+    }
+
+    const rawHeaders = firstLine
+      .split(delimiter)
+      .map((h) => h.trim().replace(/^["']|["']$/g, ''));
+
+    // Match raw headers to ColumnDef (exact key, label, or normalized)
+    const headerMapping: { [idx: number]: ColumnDef } = {};
+    const matchedCols = new Set<string>();
+
+    rawHeaders.forEach((rawH, idx) => {
+      const normRaw = normalizeKey(rawH);
+      const matched = columns.find(
+        (c) =>
+          c.key === rawH ||
+          c.label === rawH ||
+          normalizeKey(c.key) === normRaw ||
+          normalizeKey(c.label) === normRaw
+      );
+      if (matched) {
+        headerMapping[idx] = matched;
+        matchedCols.add(matched.key);
+      }
+    });
+
     const missingHeaders = columns
       .filter((c) => c.required)
-      .filter((c) => !headers.includes(c.key));
+      .filter((c) => !matchedCols.has(c.key));
 
     if (missingHeaders.length > 0) {
       setErrors([
         `Kolom wajib berikut tidak ditemukan dalam CSV: ${missingHeaders
-          .map((c) => c.label + ` (${c.key})`)
+          .map((c) => `${c.label} (${c.key})`)
           .join(', ')}`,
       ]);
       return;
@@ -58,14 +99,21 @@ export const CsvImportDialog: React.FC<CsvImportDialogProps> = ({
     const validationErrors: string[] = [];
 
     for (let i = 1; i < lines.length; i++) {
-      const values = lines[i].split(',').map((v) => v.trim().replace(/^["']|["']$/g, ''));
+      const values = lines[i]
+        .split(delimiter)
+        .map((v) => v.trim().replace(/^["']|["']$/g, ''));
       const rowObj: Record<string, string> = {};
 
-      headers.forEach((h, idx) => {
-        rowObj[h] = values[idx] || '';
+      // Fill in mapped columns
+      Object.entries(headerMapping).forEach(([idxStr, colDef]) => {
+        const idx = parseInt(idxStr, 10);
+        const val = values[idx] || '';
+        rowObj[colDef.key] = val;
+        // Also provide label key in case handler accesses by label
+        rowObj[colDef.label] = val;
       });
 
-      // Validasi baris
+      // Validasi baris wajib
       for (const col of columns) {
         if (col.required && !rowObj[col.key]) {
           validationErrors.push(`Baris ${i + 1}: Kolom '${col.label}' tidak boleh kosong`);
@@ -93,16 +141,23 @@ export const CsvImportDialog: React.FC<CsvImportDialogProps> = ({
   };
 
   const handleDownloadTemplate = () => {
-    const headerRow = columns.map((c) => c.key).join(',');
-    const sampleRow = columns.map((c) => `contoh_${c.key}`).join(',');
-    const csvContent = `data:text/csv;charset=utf-8,${headerRow}\n${sampleRow}`;
-    const encodedUri = encodeURI(csvContent);
+    // Generate clean CSV with UTF-8 BOM so Microsoft Excel opens it directly with correct columns
+    const headerRow = columns.map((c) => `"${c.label.replace(/"/g, '""')}"`).join(',');
+    const rowsContent =
+      sampleRows && sampleRows.length > 0
+        ? sampleRows.map((r) => r.map((val) => `"${val.replace(/"/g, '""')}"`).join(',')).join('\r\n')
+        : columns.map((c) => `"contoh_${c.key}"`).join(',');
+
+    const csvContent = `\uFEFF${headerRow}\r\n${rowsContent}\r\n`;
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
+    link.href = url;
     link.setAttribute('download', templateFileName);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    URL.revokeObjectURL(url);
   };
 
   const handleExecuteImport = async () => {

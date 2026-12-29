@@ -8,6 +8,13 @@ interface SlotMatrixProps {
   targetTanggal: string;
 }
 
+export const getKategoriRuangan = (kodeRuangan: string, jenis?: string): string => {
+  if (kodeRuangan.includes('Lab. Pemrograman')) return 'Laboratorium Komputer';
+  if (kodeRuangan.includes('Lab.')) return 'Laboratorium';
+  if (jenis === 'lab') return 'Laboratorium';
+  return 'Ruang Kuliah Teori';
+};
+
 export const SlotMatrix: React.FC<SlotMatrixProps> = ({
   ruanganList,
   selectedRuanganId,
@@ -31,6 +38,10 @@ export const SlotMatrix: React.FC<SlotMatrixProps> = ({
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
         {ruanganList.map((r) => {
           const isSelected = selectedRuanganId === r.id;
+          const kategori = getKategoriRuangan(r.kode_ruangan, r.jenis);
+          const isPemrograman = r.kode_ruangan.includes('Lab. Pemrograman');
+          const isLab = r.jenis === 'lab' || r.kode_ruangan.includes('Lab.');
+
           return (
             <div
               key={r.id}
@@ -41,22 +52,28 @@ export const SlotMatrix: React.FC<SlotMatrixProps> = ({
                   : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/50'
               }`}
             >
-              <div className="flex items-center justify-between">
-                <span className="font-bold text-slate-900 text-sm">{r.kode_ruangan}</span>
+              <div className="flex items-start justify-between gap-2">
+                <span className="font-bold text-slate-900 text-sm leading-snug">
+                  {r.kode_ruangan}
+                </span>
                 <span
-                  className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
-                    r.jenis === 'lab'
-                      ? 'bg-purple-100 text-purple-800'
-                      : 'bg-slate-100 text-slate-700'
+                  className={`px-2 py-0.5 rounded text-[10px] font-bold shrink-0 ${
+                    isPemrograman
+                      ? 'bg-blue-100 text-blue-800 border border-blue-200'
+                      : isLab
+                      ? 'bg-purple-100 text-purple-800 border border-purple-200'
+                      : 'bg-slate-100 text-slate-700 border border-slate-200'
                   }`}
                 >
-                  {r.jenis}
+                  {kategori}
                 </span>
               </div>
 
               <div className="flex justify-between text-slate-500 text-[11px]">
                 <span>Kapasitas: {r.kapasitas} Kursi</span>
-                <span className="truncate max-w-[120px]">{r.fasilitas || 'Standar'}</span>
+                <span className="truncate max-w-[130px]" title={r.fasilitas || 'Standar'}>
+                  {r.fasilitas || 'Standar'}
+                </span>
               </div>
 
               {/* Mini timeline bar preview */}
@@ -83,4 +100,3 @@ export const SlotMatrix: React.FC<SlotMatrixProps> = ({
     </div>
   );
 };
-

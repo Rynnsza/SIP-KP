@@ -6,7 +6,7 @@ import type { PengalihanJadwal, Kelas } from "../../types/database";
 import { StatusBadge } from "../../components/ui/StatusBadge";
 import { LockCountdown } from "../../components/ui/LockCountdown";
 import { Skeleton } from "../../components/ui/LoadingSkeleton";
-import { formatTanggal, formatRentangJam } from "../../lib/waktu";
+import { formatTanggal, formatTanggalPendek, formatRentangJam } from "../../lib/waktu";
 import {
   FilePlus,
   Clock,
@@ -31,31 +31,29 @@ export const DosenDashboard: React.FC = () => {
 
   useEffect(() => {
     const userId = profile?.id || user?.id;
-    if (!userId) {
-      setLoading(false);
-      return;
-    }
+    if (!userId) return;
 
+    let isMounted = true;
     const loadDashboardData = async () => {
       try {
-        setLoading(true);
-
         // 1. Ambil kelas yang diampu
         const { data: kelasData } = await supabase
           .from("kelas")
           .select("*, mata_kuliah(*)")
           .eq("dosen_id", userId);
 
+        if (!isMounted) return;
         setKelasList((kelasData as Kelas[]) || []);
 
         // 2. Ambil riwayat pengalihan dosen ini
         const { data: pengalihanData } = await supabase
           .from("pengalihan_jadwal")
-          .select("*, kelas(*, mata_kuliah(*)), ruangan(*)")
+          .select("*, kelas(*, mata_kuliah(*)), ruangan(*), sesi_pengalihan(*, ruangan(*), peserta_sesi_alternatif(mahasiswa_id)), pengalihan_tanpa_sesi(mahasiswa_id, penyelesaian)")
           .eq("dibuat_oleh", userId)
           .order("created_at", { ascending: false })
           .limit(5);
 
+        if (!isMounted) return;
         const pengalihanItems = (pengalihanData as PengalihanJadwal[]) || [];
         setRecentPengalihan(pengalihanItems);
 
@@ -74,14 +72,17 @@ export const DosenDashboard: React.FC = () => {
       } catch (err) {
         console.error("Error loading dosen dashboard:", err);
       } finally {
-        setLoading(false);
+        if (isMounted) setLoading(false);
       }
     };
 
     loadDashboardData();
+    return () => {
+      isMounted = false;
+    };
   }, [profile?.id, user?.id]);
 
-  if (loading) {
+  if (loading && (profile?.id || user?.id)) {
     return (
       <div className="space-y-6">
         <Skeleton lines={2} />
@@ -259,6 +260,24 @@ export const DosenDashboard: React.FC = () => {
                       Alasan: &ldquo;{p.alasan}&rdquo;
                     </div>
                   </div>
+
+                  {(p.sesi_pengalihan || []).some((s) => s.jenis === "alternatif") && (
+                    <div className="pt-2 border-t border-slate-100 space-y-1 text-[11px] text-slate-600">
+                      {(p.sesi_pengalihan || [])
+                        .filter((s) => s.jenis === "alternatif")
+                        .sort((a, b) => a.kelompok_ke - b.kelompok_ke)
+                        .map((alt) => (
+                          <div key={alt.id}>
+                            <strong className="text-amber-800">
+                              Sesi Alternatif #{alt.kelompok_ke}:
+                            </strong>{" "}
+                            {formatTanggalPendek(alt.tanggal)} ({formatRentangJam(alt.jam_mulai, alt.jam_selesai)}) •{" "}
+                            {alt.moda === "daring" ? "Daring/Online" : alt.ruangan?.kode_ruangan || "-"} (
+                            {alt.peserta_sesi_alternatif?.length ?? 0} mhs)
+                          </div>
+                        ))}
+                    </div>
+                  )}
                 </div>
               ))}
             </div>

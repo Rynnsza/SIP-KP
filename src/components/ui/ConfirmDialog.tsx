@@ -11,6 +11,7 @@ interface ConfirmDialogProps {
   cancelLabel?: string;
   variant?: 'default' | 'danger';
   loading?: boolean;
+  children?: React.ReactNode;
 }
 
 export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
@@ -23,6 +24,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   cancelLabel = 'Batal',
   variant = 'default',
   loading = false,
+  children,
 }) => {
   if (!open) return null;
 
@@ -44,11 +46,12 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
             >
               <AlertCircle className="w-6 h-6" />
             </div>
-            <div className="space-y-1">
+            <div className="space-y-1 flex-1">
               <h3 className="text-base font-bold text-slate-900 font-display">{title}</h3>
               <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
                 {description}
               </p>
+              {children && <div className="pt-2">{children}</div>}
             </div>
           </div>
         </div>

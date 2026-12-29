@@ -9,12 +9,13 @@ import type {
   ModaKuliah,
   HasilCekKonflik,
   SlotAlternatif,
+  HasilRencanaSesiAlternatif,
 } from '../../types/database';
 import { Stepper } from '../../components/ui/Stepper';
 import { ConflictPanel } from './ConflictPanel';
-import { SlotMatrix } from './SlotMatrix';
+import { SlotMatrix, getKategoriRuangan } from './SlotMatrix';
 import { useToast } from '../../components/ui/Toast';
-import { formatTanggal, formatRentangJam, NAMA_HARI } from '../../lib/waktu';
+import { formatTanggal, formatTanggalPendek, formatRentangJam, NAMA_HARI } from '../../lib/waktu';
 import {
   ArrowLeft,
   ArrowRight,
@@ -23,6 +24,8 @@ import {
   Loader2,
   AlertCircle,
 } from 'lucide-react';
+
+const TODAY_STR = new Date().toISOString().split('T')[0];
 
 export const WizardPengajuan: React.FC = () => {
   const navigate = useNavigate();
@@ -57,6 +60,8 @@ export const WizardPengajuan: React.FC = () => {
   const [hasilKonflik, setHasilKonflik] = useState<HasilCekKonflik | null>(null);
   const [alternatifSlots, setAlternatifSlots] = useState<SlotAlternatif[]>([]);
   const [searchingAlternatif, setSearchingAlternatif] = useState(false);
+  const [hasilRencana, setHasilRencana] = useState<HasilRencanaSesiAlternatif | null>(null);
+  const [loadingRencana, setLoadingRencana] = useState(false);
 
   const steps = [
     'Pilih Kelas & Sesi',
@@ -93,19 +98,27 @@ export const WizardPengajuan: React.FC = () => {
     loadInitial();
   }, [profile?.id, user?.id]);
 
-  // 2. Load jadwal reguler saat kelas dipilih
-  useEffect(() => {
-    if (!selectedKelasId) {
+  // Event handler pemilihan kelas: reset jadwal secara langsung dari event, bukan di dalam effect
+  const handleSelectKelas = (kelasId: string) => {
+    setSelectedKelasId(kelasId);
+    if (!kelasId) {
       setJadwalRegulerList([]);
       setSelectedJadwalId('');
-      return;
     }
+  };
 
+  // 2. Load jadwal reguler saat kelas dipilih (sinkronisasi sistem eksternal)
+  useEffect(() => {
+    if (!selectedKelasId) return;
+
+    let isMounted = true;
     const loadJadwal = async () => {
       const { data } = await supabase
         .from('jadwal_reguler')
         .select('*, ruangan(*)')
         .eq('kelas_id', selectedKelasId);
+
+      if (!isMounted) return;
 
       const items = (data as JadwalReguler[]) || [];
       setJadwalRegulerList(items);
@@ -117,48 +130,19 @@ export const WizardPengajuan: React.FC = () => {
         if (items[0].ruangan_id) {
           setSelectedRuanganId(items[0].ruangan_id);
         }
+      } else {
+        setSelectedJadwalId('');
       }
     };
 
     loadJadwal();
+    return () => {
+      isMounted = false;
+    };
   }, [selectedKelasId]);
 
-  // 3. Validation Engine: cek_konflik via RPC
-  const performConflictCheck = useCallback(async () => {
-    if (!selectedKelasId || !tanggalPengganti || !jamMulai || !jamSelesai) return;
-    if (moda === 'luring' && !selectedRuanganId) return;
-
-    try {
-      setCheckingConflict(true);
-      const { data, error } = await supabase.rpc('cek_konflik', {
-        p_kelas_id: selectedKelasId,
-        p_tanggal: tanggalPengganti,
-        p_jam_mulai: jamMulai,
-        p_jam_selesai: jamSelesai,
-        p_moda: moda,
-        p_ruangan_id: moda === 'luring' ? selectedRuanganId : null,
-      });
-
-      if (!error && data) {
-        const result = data as HasilCekKonflik;
-        setHasilKonflik(result);
-
-        // Jika bentrok, panggil otomatis Smart Slot Finder
-        if (!result.tersedia) {
-          fetchAlternativeSlots();
-        } else {
-          setAlternatifSlots([]);
-        }
-      }
-    } catch (err) {
-      console.error('Error during conflict check:', err);
-    } finally {
-      setCheckingConflict(false);
-    }
-  }, [selectedKelasId, tanggalPengganti, jamMulai, jamSelesai, moda, selectedRuanganId]);
-
-  // 4. Smart Slot Finder
-  const fetchAlternativeSlots = async () => {
+  // 3. Smart Slot Finder
+  const fetchAlternativeSlots = useCallback(async () => {
     try {
       setSearchingAlternatif(true);
       const [mH, mM] = jamMulai.split(':').map(Number);
@@ -181,7 +165,86 @@ export const WizardPengajuan: React.FC = () => {
     } finally {
       setSearchingAlternatif(false);
     }
-  };
+  }, [jamMulai, jamSelesai, selectedKelasId, selectedRuanganId, tanggalPengganti]);
+
+  // 3b. Planner Sesi Alternatif (untuk mahasiswa bentrok)
+  const fetchRencanaAlternatif = useCallback(async () => {
+    try {
+      setLoadingRencana(true);
+      const { data, error } = await supabase.rpc('rencanakan_sesi_alternatif', {
+        p_kelas_id: selectedKelasId,
+        p_tanggal: tanggalPengganti,
+        p_jam_mulai: jamMulai,
+        p_jam_selesai: jamSelesai,
+        p_moda: moda,
+        p_ruangan_id: moda === 'luring' ? selectedRuanganId : null,
+        p_horizon_hari: 7,
+        p_maks_sesi: 2,
+      });
+
+      if (!error && data) {
+        setHasilRencana(data as HasilRencanaSesiAlternatif);
+      }
+    } catch (err) {
+      console.error('Error planning alternative sessions:', err);
+    } finally {
+      setLoadingRencana(false);
+    }
+  }, [jamMulai, jamSelesai, moda, selectedKelasId, selectedRuanganId, tanggalPengganti]);
+
+  // 4. Validation Engine: cek_konflik via RPC
+  const performConflictCheck = useCallback(async () => {
+    if (!selectedKelasId || !tanggalPengganti || !jamMulai || !jamSelesai) return;
+    if (moda === 'luring' && !selectedRuanganId) return;
+
+    try {
+      setCheckingConflict(true);
+      const { data, error } = await supabase.rpc('cek_konflik', {
+        p_kelas_id: selectedKelasId,
+        p_tanggal: tanggalPengganti,
+        p_jam_mulai: jamMulai,
+        p_jam_selesai: jamSelesai,
+        p_moda: moda,
+        p_ruangan_id: moda === 'luring' ? selectedRuanganId : null,
+      });
+
+      if (!error && data) {
+        const result = data as HasilCekKonflik;
+        setHasilKonflik(result);
+
+        const jumlahBentrok = result.jumlah_bentrok ?? 0;
+        const totalPeserta = result.total_peserta ?? 0;
+        const mayoritasBentrok = totalPeserta > 0 && jumlahBentrok / totalPeserta > 0.5;
+
+        // Jika sesi utama bentrok dosen/ruang ATAU >50% mahasiswa bentrok, tampilkan rekomendasi slot utama
+        if (!result.tersedia || mayoritasBentrok) {
+          fetchAlternativeSlots();
+        } else {
+          setAlternatifSlots([]);
+        }
+
+        // Jika sesi utama aman bagi dosen & ruangan namun ada mahasiswa bentrok, susun rencana sesi alternatif
+        if (result.tersedia && jumlahBentrok > 0) {
+          fetchRencanaAlternatif();
+        } else {
+          setHasilRencana(null);
+        }
+      }
+    } catch (err) {
+      console.error('Error during conflict check:', err);
+    } finally {
+      setCheckingConflict(false);
+    }
+  }, [
+    selectedKelasId,
+    tanggalPengganti,
+    jamMulai,
+    jamSelesai,
+    moda,
+    selectedRuanganId,
+    fetchAlternativeSlots,
+    fetchRencanaAlternatif,
+  ]);
 
   // Debounced trigger saat berada di Step 2 (Ruangan & Validasi)
   useEffect(() => {
@@ -209,6 +272,46 @@ export const WizardPengajuan: React.FC = () => {
     });
   };
 
+  const MAX_LAMPIRAN_BYTES = 5 * 1024 * 1024;
+  const ALLOWED_LAMPIRAN_TYPES = ['application/pdf', 'image/jpeg', 'image/png'];
+
+  const handleLampiranChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    const ext = file.name.split('.').pop()?.toLowerCase() || '';
+    const validExt = ['pdf', 'jpg', 'jpeg', 'png'].includes(ext);
+    const validMime = !file.type || ALLOWED_LAMPIRAN_TYPES.includes(file.type);
+
+    if (!validExt || !validMime) {
+      toast({
+        title: 'Format File Tidak Didukung',
+        description: 'Lampiran harus berformat PDF, JPG, atau PNG.',
+        variant: 'error',
+      });
+      return;
+    }
+
+    if (file.size > MAX_LAMPIRAN_BYTES) {
+      toast({
+        title: 'Ukuran File Terlalu Besar',
+        description: 'Ukuran lampiran maksimal 5 MB.',
+        variant: 'error',
+      });
+      return;
+    }
+
+    setLampiranFile(file);
+  };
+
+  const handlePreviewLocalLampiran = () => {
+    if (!lampiranFile) return;
+    const blobUrl = URL.createObjectURL(lampiranFile);
+    window.open(blobUrl, '_blank', 'noopener,noreferrer');
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000);
+  };
+
   // Submit via ajukan_pengalihan
   const handleSubmitPengajuan = async () => {
     if (!alasan.trim()) {
@@ -226,15 +329,24 @@ export const WizardPengajuan: React.FC = () => {
 
       // Upload lampiran jika ada
       if (lampiranFile && profile?.id) {
-        const fileExt = lampiranFile.name.split('.').pop();
+        const fileExt = lampiranFile.name.split('.').pop()?.toLowerCase() || 'pdf';
         const filePath = `${profile.id}/${Date.now()}.${fileExt}`;
         const { error: uploadErr } = await supabase.storage
           .from('lampiran-pengalihan')
-          .upload(filePath, lampiranFile);
+          .upload(filePath, lampiranFile, {
+            contentType: lampiranFile.type || (fileExt === 'pdf' ? 'application/pdf' : undefined),
+            upsert: false,
+          });
 
-        if (!uploadErr) {
-          lampiranPath = filePath;
+        if (uploadErr) {
+          toast({
+            title: 'Gagal Mengunggah Lampiran',
+            description: uploadErr.message || 'Pastikan bucket lampiran-pengalihan sudah tersedia.',
+            variant: 'error',
+          });
+          return;
         }
+        lampiranPath = filePath;
       }
 
       const { data, error } = await supabase.rpc('ajukan_pengalihan', {
@@ -248,12 +360,14 @@ export const WizardPengajuan: React.FC = () => {
         p_ruangan_id: moda === 'luring' ? selectedRuanganId : null,
         p_alasan: alasan.trim(),
         p_lampiran_path: lampiranPath,
+        p_rencana: hasilRencana?.rencana?.length ? hasilRencana.rencana : null,
       });
 
       if (error || !data?.ok) {
+        const konflikMsg = data?.konflik?.[0]?.pihak;
         toast({
           title: 'Pengajuan Gagal',
-          description: error?.message || 'Terjadi bentrok saat penguncian slot.',
+          description: error?.message || konflikMsg || 'Terjadi bentrok saat penguncian slot.',
           variant: 'error',
         });
         return;
@@ -333,7 +447,7 @@ export const WizardPengajuan: React.FC = () => {
                 </label>
                 <select
                   value={selectedKelasId}
-                  onChange={(e) => setSelectedKelasId(e.target.value)}
+                  onChange={(e) => handleSelectKelas(e.target.value)}
                   className="w-full p-3 bg-white border border-slate-300 rounded-xl text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 font-medium"
                 >
                   <option value="">-- Pilih Kelas --</option>
@@ -430,7 +544,7 @@ export const WizardPengajuan: React.FC = () => {
                 </label>
                 <input
                   type="date"
-                  min={new Date().toISOString().split('T')[0]}
+                  min={TODAY_STR}
                   value={tanggalPengganti}
                   onChange={(e) => setTanggalPengganti(e.target.value)}
                   className="w-full p-2.5 bg-white border border-slate-300 rounded-xl text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 font-medium"
@@ -449,21 +563,24 @@ export const WizardPengajuan: React.FC = () => {
                     className={`p-2.5 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
                       moda === 'luring'
                         ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
-                        : 'bg-white text-slate-700 border-slate-300'
+                        : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
                     }`}
                   >
                     Luring (Tatap Muka)
                   </button>
                   <button
                     type="button"
-                    onClick={() => setModa('daring')}
+                    onClick={() => {
+                      setModa('daring');
+                      setSelectedRuanganId('');
+                    }}
                     className={`p-2.5 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
                       moda === 'daring'
-                        ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
-                        : 'bg-white text-slate-700 border-slate-300'
+                        ? 'bg-purple-600 text-white border-purple-600 shadow-sm'
+                        : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
                     }`}
                   >
-                    Daring (Online)
+                    Daring/Online
                   </button>
                 </div>
               </div>
@@ -522,8 +639,11 @@ export const WizardPengajuan: React.FC = () => {
                 targetTanggal={tanggalPengganti}
               />
             ) : (
-              <div className="p-4 bg-purple-50 border border-purple-200 rounded-xl text-xs text-purple-900">
-                Perkuliahan dipilih secara <strong>Daring (Online)</strong>. Dimensi ruangan dan kapasitas dilewati.
+              <div className="p-4 bg-purple-50 border border-purple-200 rounded-xl text-xs text-purple-900 flex items-center gap-2.5">
+                <span className="text-base">🌐</span>
+                <div>
+                  Perkuliahan dipilih secara <strong>Daring/Online</strong>. Ruangan fisik tidak diperlukan dan pengecekan bentrok ruangan dilewati.
+                </div>
               </div>
             )}
 
@@ -536,6 +656,8 @@ export const WizardPengajuan: React.FC = () => {
                 setModa('daring');
                 setSelectedRuanganId('');
               }}
+              hasilRencana={hasilRencana}
+              loadingRencana={loadingRencana}
               loadingCek={checkingConflict}
               loadingAlternatif={searchingAlternatif}
             />
@@ -577,9 +699,56 @@ export const WizardPengajuan: React.FC = () => {
                 </div>
                 <div>
                   <span className="text-slate-500 block text-[11px]">Moda & Lokasi:</span>
-                  <span className="font-bold text-slate-900">
-                    {moda === 'daring' ? 'Online / Daring' : selectedRuangan?.kode_ruangan || '-'}
+                  <div className="font-bold text-slate-900 mt-0.5">
+                    {moda === 'daring' ? (
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-purple-50 text-purple-700 font-bold border border-purple-200 text-xs">
+                        🌐 Daring/Online
+                      </span>
+                    ) : (
+                      <span>
+                        {selectedRuangan?.kode_ruangan || '-'}{' '}
+                        <span className="text-[11px] font-semibold text-slate-500">
+                          ({selectedRuangan ? getKategoriRuangan(selectedRuangan.kode_ruangan, selectedRuangan.jenis) : ''})
+                        </span>
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                {/* U3: Ringkasan Sesi Alternatif & Belum Terakomodasi */}
+                <div>
+                  <span className="text-slate-500 block text-[11px]">
+                    Sesi alternatif ({hasilRencana?.rencana?.length || 0}):
                   </span>
+                  {hasilRencana?.rencana && hasilRencana.rencana.length > 0 ? (
+                    <ul className="mt-0.5 space-y-1 text-[11px] font-semibold text-slate-800">
+                      {hasilRencana.rencana.map((alt) => (
+                        <li key={alt.kelompok_ke}>
+                          Kelompok {alt.kelompok_ke}: {formatTanggalPendek(alt.tanggal)} ({formatRentangJam(alt.jam_mulai, alt.jam_selesai)}) •{' '}
+                          {alt.moda === 'daring' ? 'Daring/Online' : alt.ruangan_kode || 'Ruang Alternatif'} ({alt.jumlah} mhs)
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <span className="font-medium text-slate-700">
+                      Tidak diperlukan (0 mahasiswa bentrok)
+                    </span>
+                  )}
+                </div>
+
+                <div>
+                  <span className="text-slate-500 block text-[11px]">
+                    Belum terakomodasi ({hasilRencana?.belum_terakomodasi?.length || 0}):
+                  </span>
+                  {hasilRencana?.belum_terakomodasi && hasilRencana.belum_terakomodasi.length > 0 ? (
+                    <span className="font-semibold text-amber-800">
+                      {hasilRencana.belum_terakomodasi.map((m) => m.nama).join(', ')} (menunggu keputusan Admin Prodi)
+                    </span>
+                  ) : (
+                    <span className="font-medium text-slate-700">
+                      0 mahasiswa (seluruh peserta terakomodasi)
+                    </span>
+                  )}
                 </div>
               </div>
             </div>
@@ -604,25 +773,37 @@ export const WizardPengajuan: React.FC = () => {
               <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider">
                 Lampiran Surat Tugas / Bukti Pendukung (Opsional, PDF/JPG/PNG ≤ 5MB)
               </label>
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-3">
                 <label className="px-4 py-2 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 rounded-xl text-xs font-semibold flex items-center gap-2 cursor-pointer shadow-sm">
                   <Upload className="w-4 h-4 text-slate-500" />
                   <span>{lampiranFile ? lampiranFile.name : 'Pilih File'}</span>
                   <input
                     type="file"
-                    accept=".pdf,.jpg,.jpeg,.png"
-                    onChange={(e) => setLampiranFile(e.target.files?.[0] || null)}
+                    accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+                    onChange={handleLampiranChange}
                     className="hidden"
                   />
                 </label>
                 {lampiranFile && (
-                  <button
-                    type="button"
-                    onClick={() => setLampiranFile(null)}
-                    className="text-xs text-red-600 hover:underline"
-                  >
-                    Hapus
-                  </button>
+                  <>
+                    <span className="text-[11px] text-slate-500 font-mono">
+                      ({(lampiranFile.size / 1024 / 1024).toFixed(2)} MB)
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handlePreviewLocalLampiran}
+                      className="text-xs font-semibold text-blue-700 hover:underline cursor-pointer"
+                    >
+                      Lihat
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setLampiranFile(null)}
+                      className="text-xs text-red-600 hover:underline cursor-pointer"
+                    >
+                      Hapus
+                    </button>
+                  </>
                 )}
               </div>
             </div>

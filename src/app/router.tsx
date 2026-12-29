@@ -18,9 +18,8 @@ import { MasterDataPage } from "../features/admin/MasterDataPage";
 import { HeatmapPage } from "../features/admin/HeatmapPage";
 import { AuditLogPage } from "../features/admin/AuditLogPage";
 
-// Calendar & Notifications
+// Calendar & Profile
 import { JadwalKalenderPage } from "../features/jadwal/JadwalKalenderPage";
-import { NotifikasiPage } from "../features/notifikasi/NotifikasiPage";
 import { ProfileSettingsPage } from "../features/profile/ProfileSettingsPage";
 
 export const router = createBrowserRouter([
@@ -108,11 +107,6 @@ export const router = createBrowserRouter([
             <AuditLogPage />
           </RoleGuard>
         ),
-      },
-      // Notifications
-      {
-        path: "notifikasi",
-        element: <NotifikasiPage />,
       },
       // Profile Settings
       {

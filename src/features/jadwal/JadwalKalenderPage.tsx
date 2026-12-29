@@ -39,20 +39,22 @@ export const JadwalKalenderPage: React.FC = () => {
 
       if (!error && data) {
         // Normalisasi data dari RPC jadwal_saya
-        const items = ((data as any[]) || []).map((s, idx) => ({
-          id: s.id || s.pengalihan_id || s.jadwal_id || `${s.tanggal}-${s.kelas_id}-${idx}`,
-          jenis: s.jenis || (s.tipe === 'pengganti' ? 'pengganti' : 'reguler'),
-          tanggal: s.tanggal,
-          hari: new Date(s.tanggal).getDay() || 7,
-          jam_mulai: s.jam_mulai,
-          jam_selesai: s.jam_selesai,
-          mata_kuliah: s.mata_kuliah || (s.nama_kelas ? `${s.nama_mk} (${s.nama_kelas})` : s.nama_mk),
-          kode_mk: s.kode_mk || '',
-          nama_kelas: s.nama_kelas || '',
-          ruangan: s.ruangan || s.kode_ruangan || '-',
-          moda: s.moda || 'luring',
-          status: s.status,
-          menggantikan_tanggal: s.tanggal_asli,
+        const items = ((data as Record<string, unknown>[]) || []).map((s, idx) => ({
+          id: String(s.id || s.sesi_id || s.pengalihan_id || s.jadwal_id || `${s.tanggal}-${s.kelas_id}-${idx}`),
+          jenis: (s.jenis || (s.tipe === 'pengganti' ? 'pengganti' : s.tipe === 'dialihkan' ? 'dialihkan' : 'reguler')) as JadwalSayaItem['jenis'],
+          jenis_sesi: s.jenis_sesi as JadwalSayaItem['jenis_sesi'],
+          kelompok_ke: typeof s.kelompok_ke === 'number' ? s.kelompok_ke : undefined,
+          tanggal: String(s.tanggal),
+          hari: new Date(String(s.tanggal)).getDay() || 7,
+          jam_mulai: String(s.jam_mulai),
+          jam_selesai: String(s.jam_selesai),
+          mata_kuliah: String(s.mata_kuliah || (s.nama_kelas ? `${s.nama_mk} (${s.nama_kelas})` : s.nama_mk || '')),
+          kode_mk: String(s.kode_mk || ''),
+          nama_kelas: String(s.nama_kelas || ''),
+          ruangan: (s.ruangan || s.kode_ruangan || null) as string | null,
+          moda: (s.moda || 'luring') as JadwalSayaItem['moda'],
+          status: s.status as JadwalSayaItem['status'],
+          menggantikan_tanggal: s.tanggal_asli ? String(s.tanggal_asli) : undefined,
         })) as JadwalSayaItem[];
 
         setJadwalItems(items);
@@ -185,18 +187,24 @@ export const JadwalKalenderPage: React.FC = () => {
                     ) : (
                       sesiHariIni.map((sesi, idx) => {
                         const isPengganti = sesi.jenis === 'pengganti';
+                        const isDialihkan = sesi.jenis === 'dialihkan';
                         return (
                           <div
                             key={sesi.id || `${dateStr}-${idx}`}
                             className={`p-3 rounded-xl border text-xs space-y-1.5 transition-all shadow-sm ${
                               isPengganti
                                 ? 'bg-blue-600 text-white border-blue-700 shadow-blue-900/10'
+                                : isDialihkan
+                                ? 'bg-slate-50/60 text-slate-400 border-slate-200 line-through opacity-70'
                                 : 'bg-slate-50/90 text-slate-800 border-slate-200'
                             }`}
                           >
                             <div className="flex justify-between items-start gap-1">
                               <span className="font-bold leading-tight line-clamp-2">
                                 {sesi.mata_kuliah}
+                                {isPengganti && sesi.jenis_sesi === 'alternatif' && sesi.kelompok_ke
+                                  ? ` — Sesi Alternatif #${sesi.kelompok_ke}`
+                                  : ''}
                               </span>
                               {isPengganti && (
                                 <span className="px-1.5 py-0.2 rounded bg-white text-blue-900 font-extrabold text-[9px] uppercase shrink-0">

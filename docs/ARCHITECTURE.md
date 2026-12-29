@@ -57,6 +57,12 @@ erDiagram
   KELAS ||--o{ PENGALIHAN_JADWAL : diajukan
   JADWAL_REGULER ||--o{ PENGALIHAN_JADWAL : digantikan
   RUANGAN o|--o{ PENGALIHAN_JADWAL : dipesan
+  PENGALIHAN_JADWAL ||--o{ SESI_PENGALIHAN : memiliki
+  RUANGAN o|--o{ SESI_PENGALIHAN : dipakai
+  SESI_PENGALIHAN ||--o{ PESERTA_SESI_ALTERNATIF : menampung
+  PROFILES ||--o{ PESERTA_SESI_ALTERNATIF : ditempatkan
+  PENGALIHAN_JADWAL ||--o{ PENGALIHAN_TANPA_SESI : menandai
+  PROFILES ||--o{ PENGALIHAN_TANPA_SESI : belum_terakomodasi
   RUANGAN ||--o{ BLOKIR_RUANGAN : diblokir
   PROFILES ||--o{ NOTIFIKASI : menerima
   PROFILES ||--o{ AUDIT_LOG : melakukan
@@ -130,6 +136,34 @@ erDiagram
     timestamptz created_at
     timestamptz updated_at
   }
+  PENGALIHAN_TANPA_SESI {
+    uuid pengalihan_id FK
+    uuid mahasiswa_id FK
+    jsonb alasan_bentrok
+    text penyelesaian
+    uuid diputuskan_oleh FK
+    timestamptz created_at
+  }
+  SESI_PENGALIHAN {
+    uuid id PK
+    uuid pengalihan_id FK
+    jenis_sesi jenis
+    smallint kelompok_ke
+    uuid dosen_id FK
+    uuid ruangan_id FK
+    moda_kuliah moda
+    date tanggal
+    time jam_mulai
+    time jam_selesai
+    boolean aktif
+    tsrange slot_range
+  }
+  PESERTA_SESI_ALTERNATIF {
+    uuid sesi_id FK
+    uuid mahasiswa_id FK
+    uuid pengalihan_id FK
+    jsonb alasan_bentrok
+  }
   BLOKIR_RUANGAN {
     uuid id PK
     uuid ruangan_id FK
@@ -158,9 +192,11 @@ erDiagram
   }
 ```
 
+> **Catatan Denormalisasi Terkendali:** Kolom `dosen_id` pada tabel `sesi_pengalihan` disalin dari `kelas.dosen_id` secara sengaja agar constraint database `ex_sesi_dosen EXCLUDE USING gist (dosen_id WITH =, slot_range WITH &&) WHERE (aktif)` dapat menegakkan aturan anti-mengajar ganda dosen secara mutlak di tingkat basis data.
+
 ---
 
-## 3. Logika Mesin Validasi Bentrok (Conflict Engine)
+## 3. Logika Mesin Validasi Bentrok & Planner Sesi Alternatif (Prodi TI UNUJA)
 
 ### 3.1 Rumus Matematika Deteksi Bentrok
 Dua sesi perkuliahan $A$ dan $B$ dinyatakan **bentrok** bila dan hanya bila kedua sesi beririsan dengan memperhitungkan waktu jeda mobilitas $\Delta t = 15\text{ menit}$:
@@ -171,13 +207,13 @@ Pertidaksamaan ini bersifat **tegas (strict)**:
 - Jeda waktu tepat $\Delta t = 15\text{ menit}$ **tidak bentrok**.
 - Jeda waktu $\le 14\text{ menit}$ **terdeteksi bentrok**.
 
-### 3.2 Tiga Dimensi Validasi
-1. **Dimensi Dosen:** Dosen pengampu tidak boleh memiliki jadwal reguler lain pada hari yang sama (kecuali sesi yang sudah dialihkan) atau jadwal pengalihan aktif pada tanggal yang sama yang beririsan dengan waktu usulan $\pm \Delta t$.
-2. **Dimensi Mahasiswa:** Seluruh peserta kelas (termasuk mahasiswa semester atas/bawah yang mengulang mata kuliah) diperiksa terhadap jadwal kelas lain yang mereka ikuti. Jika $\ge 1$ mahasiswa memiliki kelas lain yang beririsan, usulan ditolak dengan rincian jumlah mahasiswa dan mata kuliah penyebab bentrok.
-3. **Dimensi Ruangan & Kapasitas (Khusus Moda Luring):**
-   - Ruangan tidak boleh sedang digunakan oleh jadwal reguler atau pengalihan aktif lain.
+### 3.2 Tiga Dimensi Validasi & Pengalihan Mahasiswa Bentrok
+1. **Dimensi Dosen (Penolak Keras):** Dosen pengampu tidak boleh memiliki jadwal reguler lain pada hari yang sama (kecuali sesi yang sudah dialihkan) atau `sesi_pengalihan` aktif lain pada tanggal yang sama yang beririsan dengan waktu usulan $\pm \Delta t$.
+2. **Dimensi Ruangan & Kapasitas (Penolak Keras untuk Moda Luring):**
+   - Ruangan tidak boleh sedang digunakan oleh jadwal reguler atau `sesi_pengalihan` aktif lain.
    - Ruangan tidak sedang diblokir dalam tabel `blokir_ruangan`.
-   - Kapasitas ruangan harus mencukupi: $\text{Kapasitas Ruang} \ge \text{COUNT}(\text{Peserta Kelas})$.
+   - Kapasitas ruangan harus mencukupi peserta sesi utama: $\text{Kapasitas Ruang} \ge \text{Peserta Sesi Utama}$.
+3. **Dimensi Mahasiswa (Dialihkan ke Sesi Alternatif):** Mahasiswa yang bentrok pada sesi utama (termasuk mahasiswa mengulang/lintas semester) dikembalikan dalam `mahasiswa_bentrok` dan dipetakan oleh `rencanakan_sesi_alternatif` (heuristik *greedy set cover*, $G_{\max} = 2$, horizon 7 hari dengan prioritas hari kuliah aktif TI UNUJA **Sabtu–Rabu**, Kamis–Jumat sebagai *fallback*). Sisa mahasiswa yang belum terakomodasi ditandai di `pengalihan_tanpa_sesi` untuk diputuskan Admin Prodi (`dispensasi`, `daring`, atau `sesi_manual`).
 
 ---
 
@@ -228,13 +264,14 @@ sequenceDiagram
 
 | Nama RPC | Parameter | Nilai Kembali | Hak Akses |
 |---|---|---|---|
-| `cek_konflik` | `p_kelas_id` (uuid), `p_tanggal` (date), `p_jam_mulai` (time), `p_jam_selesai` (time), `p_moda` (moda_kuliah), `p_ruangan_id` (uuid?) | `jsonb { tersedia: bool, konflik: [{jenis, pihak, rentang, jumlah}] }` | Dosen, Admin |
-| `cari_slot_alternatif` | `p_kelas_id` (uuid), `p_tanggal` (date), `p_durasi_menit` (int), `p_hari_ke_depan` (int = 3), `p_ruangan_id` (uuid?) | `jsonb { slot: [{tanggal, jam_mulai, jam_selesai, ruangan_id, moda}] }` | Dosen, Admin |
-| `ajukan_pengalihan` | `p_kelas_id` (uuid), `p_jadwal_reguler_id` (uuid), `p_tanggal_asli` (date), `p_tanggal_pengganti` (date), `p_jam_mulai` (time), `p_jam_selesai` (time), `p_moda` (moda_kuliah), `p_ruangan_id` (uuid?), `p_alasan` (text), `p_lampiran_path` (text?) | `jsonb { ok: bool, id?: uuid, locked_until?: timestamptz, konflik?: [...] }` | Dosen Pengampu |
-| `putuskan_pengalihan` | `p_id` (uuid), `p_keputusan` (status_pengalihan), `p_catatan` (text?) | `jsonb { ok: bool, konflik?: [...] }` | Admin Prodi |
-| `override_pengalihan` | `p_id` (uuid), `p_ruangan_id` (uuid?), `p_moda` (moda_kuliah?), `p_alasan` (text) | `jsonb { ok: bool }` | Admin Prodi |
+| `cek_konflik` | `p_kelas_id` (uuid), `p_tanggal` (date), `p_jam_mulai` (time), `p_jam_selesai` (time), `p_moda` (moda_kuliah), `p_ruangan_id` (uuid?), `p_kecualikan_pengalihan_id` (uuid?) | `jsonb { tersedia: bool, konflik: [...], mahasiswa_bentrok: [...], jumlah_bentrok: int, total_peserta: int }` | Dosen, Admin |
+| `rencanakan_sesi_alternatif` | `p_kelas_id` (uuid), `p_tanggal` (date), `p_jam_mulai` (time), `p_jam_selesai` (time), `p_moda` (moda_kuliah), `p_ruangan_id` (uuid?), `p_horizon_hari` (int = 7), `p_maks_sesi` (int = 2) | `jsonb { mahasiswa_bentrok, rencana, belum_terakomodasi, opsi_daring }` | Dosen, Admin |
+| `cari_slot_alternatif` | `p_kelas_id` (uuid), `p_tanggal` (date), `p_durasi_menit` (int), `p_hari_ke_depan` (int = 3), `p_ruangan_id` (uuid?) | `jsonb { slot: [{tanggal, jam_mulai, jam_selesai, ruangan_id, moda, jumlah_bentrok, total_peserta}] }` | Dosen, Admin |
+| `ajukan_pengalihan` | `p_kelas_id` (uuid), `p_jadwal_reguler_id` (uuid), `p_tanggal_asli` (date), `p_tanggal_pengganti` (date), `p_jam_mulai` (time), `p_jam_selesai` (time), `p_moda` (moda_kuliah), `p_ruangan_id` (uuid?), `p_alasan` (text), `p_lampiran_path` (text?), `p_rencana` (jsonb?) | `jsonb { ok: bool, id?: uuid, locked_until?: timestamptz, sesi_alternatif_count?: int, belum_terakomodasi_count?: int, konflik?: [...] }` | Dosen Pengampu |
+| `putuskan_pengalihan` | `p_id` (uuid), `p_keputusan` (status_pengalihan), `p_catatan` (text?) | `jsonb { ok: bool, pesan?: text, konflik?: [...] }` | Admin Prodi |
+| `override_pengalihan` | `p_id` (uuid), `p_ruangan_id` (uuid?), `p_moda` (moda_kuliah?), `p_alasan` (text), `p_sesi_id` (uuid?), `p_penyelesaian` (jsonb?) | `jsonb { ok: bool, pesan?: text }` | Admin Prodi |
 | `batalkan_pengalihan` | `p_id` (uuid), `p_alasan` (text?) | `jsonb { ok: bool }` | Dosen Pembuat, Admin |
-| `jadwal_saya` | `p_mulai` (date), `p_selesai` (date) | `JadwalSayaItem[]` | Mahasiswa, Dosen |
+| `jadwal_saya` | `p_mulai` (date), `p_selesai` (date) | `JadwalSayaItem[]` (sesi sesuai penempatan mahasiswa/dosen) | Mahasiswa, Dosen |
 | `heatmap_konflik` | `p_mulai` (date), `p_selesai` (date), `p_kelas_id` (uuid?) | `jsonb [{ hari: int, jam: int, jumlah: int }]` | Admin Prodi |
 | `tandai_notifikasi_dibaca` | `p_ids` (uuid[]) | `integer` (jumlah baris di-update) | Semua Pengguna |
 
@@ -269,6 +306,9 @@ $$;
 | `peserta_kelas` | SELECT baris diri sendiri | SELECT peserta di kelasnya | ALL (CRUD) |
 | `jadwal_reguler` | SELECT jadwal kelasnya | SELECT jadwal kelasnya | ALL (CRUD) |
 | `pengalihan_jadwal` | SELECT jika `status = 'disetujui'` | SELECT pengajuan buatannya (mutasi via RPC) | SELECT semua (mutasi via RPC) |
+| `sesi_pengalihan` | SELECT bila paket `disetujui` dan sesi sesuai penempatan (`utama` jika tidak bentrok / `alternatif` jika terdaftar) | SELECT sesi pada pengajuan miliknya | SELECT semua (mutasi via RPC) |
+| `peserta_sesi_alternatif` | SELECT baris milik sendiri saja | SELECT pada pengajuan miliknya | SELECT semua (mutasi via RPC) |
+| `pengalihan_tanpa_sesi` | Tidak Ada Akses | SELECT pada pengajuan miliknya | SELECT semua (keputusan via RPC) |
 | `blokir_ruangan` | Tidak Ada Akses | SELECT | ALL (CRUD) |
 | `notifikasi` | SELECT & UPDATE (`dibaca`) miliknya | SELECT & UPDATE (`dibaca`) miliknya | SELECT & UPDATE (`dibaca`) miliknya |
 | `audit_log` | Tidak Ada Akses | Tidak Ada Akses | SELECT (Read-only) |
