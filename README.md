@@ -4,7 +4,7 @@
 
 ## 🎯 Tentang
 
-SIP-KP menggantikan koordinasi jadwal pengganti manual (via WhatsApp) dengan sistem otomatis yang menjamin:
+SIP-KP menggantikan koordinasi jadwal pengganti manual (via Telegram) dengan sistem otomatis yang menjamin:
 - **Bebas bentrok 3 arah**: dosen, mahasiswa (termasuk mengulang), dan ruangan
 - **Buffer mobilitas 15 menit** antar sesi
 - **Temporary Lock 24 jam** dengan auto-release untuk mencegah double-booking
